@@ -159,8 +159,11 @@ installed PWA.
    set earned it at that load (`doubleProgression`); a one-number range
    only jumps with a noted RIR. By-feel work remembers kilos the same way
    and never progresses them.
-2. **Only the basic of the day moves the engine.** Accessories never trigger
-   a regression — say so in the UI where it matters.
+2. **Only the basics move the engine.** A strength day has one or two —
+   the leg lift and, where the day presses heavy, the torso one — never two
+   on the same lift (`program_exercises_one_primary_per_lift`). `/api/sync`
+   folds each on its own lift; `day.primary` is the first. Accessories never
+   trigger a regression — say so in the UI where it matters.
 3. **The AI proposes, the athlete disposes.** Changes are a diff to tick.
    The AI never edits `lifts`. It picks exercises from the catalogue by
    slug — it never invents a name. Both coaches, Gemini in Editor and a Claude

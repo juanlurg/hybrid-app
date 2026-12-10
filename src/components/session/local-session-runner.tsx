@@ -101,12 +101,24 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
   }
 
   const phaseConfig = phaseEngineConfig(config, phase);
-  const primaryRow = ctx.exercises.find(
-    (e) => e.id === day.primary?.id && e.is_primary,
-  );
-  const liftRow = primaryRow?.lift_key
-    ? (ctx.lifts.find((l) => l.key === primaryRow.lift_key) ?? null)
-    : null;
+  const basics = ctx.exercises
+    .filter((e) => e.slot_id === day.slot?.id && e.is_primary && e.lift_key)
+    .sort((a, b) => a.position - b.position)
+    .map((row) => {
+      const liftRow = ctx.lifts.find((l) => l.key === row.lift_key) ?? null;
+      return {
+        // The snapshot is the last online render — if it was taken
+        // mid-session after a flush, the fold may start one step late.
+        // The server replay is the truth either way.
+        lift: liftRow ? liftStateFrom(liftRow) : null,
+        primary: {
+          programExerciseId: row.id,
+          liftKey: row.lift_key!,
+          repMin: repRangeFor(row, local.key.week, phaseConfig)[0],
+          sets: setsForWeek(row.sets, local.key.week, phaseConfig),
+        },
+      };
+    });
 
   const initialLogs = Object.entries(local.logs).flatMap(([k, entry]) => {
     const [pos, idx] = k.split(":").map(Number);
@@ -135,23 +147,7 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
       initialUndone={local.undoneFailures}
       history={state.history}
       retest={day.isRetest}
-      replayCtx={{
-        // The snapshot is the last online render — if it was taken
-        // mid-session after a flush, the fold may start one step late.
-        // The server replay is the truth either way.
-        lift: liftRow ? liftStateFrom(liftRow) : null,
-        primary:
-          primaryRow && primaryRow.lift_key
-            ? {
-                programExerciseId: primaryRow.id,
-                liftKey: primaryRow.lift_key,
-                repMin: repRangeFor(primaryRow, local.key.week, phaseConfig)[0],
-                sets: setsForWeek(primaryRow.sets, local.key.week, phaseConfig),
-              }
-            : null,
-        week: local.key.week,
-        config: phaseConfig,
-      }}
+      replayCtx={{ basics, week: local.key.week, config: phaseConfig }}
       autoRest={ctx.profile.auto_rest_timer}
       sound={ctx.profile.rest_sound}
       vibration={ctx.profile.rest_vibration}

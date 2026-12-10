@@ -467,7 +467,7 @@ const PROGRAM_JSON_SCHEMA = {
                       isPrimary: {
                         type: "boolean",
                         description:
-                          "El básico del día. Exactamente uno por sesión de fuerza.",
+                          "Un básico del día. Uno o dos por sesión de fuerza, con liftKey distinto.",
                       },
                       liftKey: {
                         type: "string",

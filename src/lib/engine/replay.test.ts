@@ -110,7 +110,7 @@ describe("replayEngine", () => {
     expect(failDedupKey("s-1", 1, 2)).toBe("s-1:fail:1:2");
     const r = replayEngine(input({ logs: [log(2, 4)] }));
     expect(r.events[0].dedupKey).toBe("s-1:fail:1:2");
-    expect(r.cleanDedupKey).toBe("s-1:clean");
+    expect(r.cleanDedupKey).toBe("s-1:clean:sentadilla");
   });
 
   it("a clean full session clears an incoming hold", () => {

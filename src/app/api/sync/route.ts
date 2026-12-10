@@ -274,11 +274,6 @@ export async function POST(request: Request) {
       }
 
       /* ── replay the engine against what the DB now holds ──── */
-      const primaryRow = slotExercises.find((e) => e.is_primary && e.lift_key);
-      const liftRow = primaryRow
-        ? (ctx.lifts.find((l) => l.key === primaryRow.lift_key) ?? null)
-        : null;
-
       const { data: dbLogs } = await supabase
         .from("set_logs")
         .select("program_exercise_id, position, set_index, reps, seconds, weight_kg")
@@ -287,7 +282,16 @@ export async function POST(request: Request) {
 
       let banner: SyncSessionResult["banner"] = null;
 
-      if (!archived && primaryRow && liftRow) {
+      // One fold per basic of the day: a session can carry a leg basic
+      // and a torso one, and each lift owns its own regression.
+      const primaryRows = archived
+        ? []
+        : slotExercises
+            .filter((e) => e.is_primary && e.lift_key)
+            .sort((a, b) => a.position - b.position);
+      for (const primaryRow of primaryRows) {
+        const liftRow = ctx.lifts.find((l) => l.key === primaryRow.lift_key);
+        if (!liftRow) continue;
         const { data: priorEvents } = await supabase
           .from("engine_events")
           .select("dedup_key, created_at, reverted_at, kind, payload")
@@ -466,7 +470,9 @@ export async function POST(request: Request) {
 
           const touched =
             replay.events.some((e) => !e.undone) ||
-            env.undoneFailures.length > 0 ||
+            env.undoneFailures.some(
+              (u) => u.position === primaryRow.position,
+            ) ||
             staleReverted > 0 ||
             cleanStaleReverted > 0 ||
             replay.released;
@@ -507,7 +513,7 @@ export async function POST(request: Request) {
               .not("reverted_at", "is", null);
           }
 
-          banner = replay.banner;
+          banner = replay.banner ?? banner;
         }
       }
 

@@ -40,7 +40,7 @@ Full-body con énfasis rotado: cada patrón grande 2-3×/semana (la frecuencia q
 | Ejercicio | Series × Reps | Descanso | Notas |
 |---|---|---|---|
 | Sentadilla (frontal o trasera) | 4×5-6 | 3' | Básico del día — olas de %. Cuñas si la dorsiflexión limita |
-| Press banca | 4×6-8 | 2-3' | |
+| Press banca | 4×6-8 | 2-3' | Básico de torso — olas de % |
 | Remo con barra (Pendlay) | 3×8-10 | 2' | |
 | Hip thrust | 3×8-10 | 2' | Pausa 1" arriba |
 | Abducción de cadera con carga + Copenhagen plank | 3×10-12 + 2×20-30" | 60" | Superserie |
@@ -50,7 +50,7 @@ Full-body con énfasis rotado: cada patrón grande 2-3×/semana (la frecuencia q
 | Ejercicio | Series × Reps | Descanso | Notas |
 |---|---|---|---|
 | Hip thrust pesado | 4×5-6 | 3' | Básico del día |
-| Press militar | 4×6-8 | 2-3' | De pie |
+| Press militar | 4×6-8 | 2-3' | Básico de torso — olas de %. De pie |
 | Dominadas lastradas | 4×6-8 | 2-3' | Si no llegas: 4×AMRAP−1 |
 | Press inclinado mancuernas | 3×8-10 | 2' | Estímulo extra de pecho |
 | Face pull + elevaciones laterales | 3×15 + 3×12-15 | 60" | Superserie — deltoides lateral para el ancho de hombros |
@@ -71,7 +71,7 @@ Full-body con énfasis rotado: cada patrón grande 2-3×/semana (la frecuencia q
 Volumen directo de brazo y deltoides lateral: ~4 series/semana de bíceps y de tríceps (más el trabajo de los compuestos) y 5 de laterales.
 
 ### Progresión (12 semanas = 3 ciclos de 4)
-- **Básico del día:** olas sobre RM estimada → sem 1: 75% (4×5-6) · sem 2: 80% (4×5) · sem 3: 85% a **4×3-4** (así se queda en RIR 1-2; a 4×5 el 85% roza el fallo) · sem 4: descarga (70%, 2 series). Ciclo 2 (sem 5-8) y ciclo 3 (sem 9-12): misma ola con +2.5 kg (torso) / +5 kg (pierna) por ciclo. Re-test de RM en sem 8; si la estimada sube más que eso, recalcula.
+- **Básicos (el de pierna de cada día + press banca el A y press militar el B):** olas sobre RM estimada → sem 1: 75% (4×5-6; banca y militar 4×6-8) · sem 2: 80% (4×5) · sem 3: 85% a **4×3-4** (así se queda en RIR 1-2; a 4×5 el 85% roza el fallo) · sem 4: descarga (70%, 2 series). Ciclo 2 (sem 5-8) y ciclo 3 (sem 9-12): misma ola con +2.5 kg (torso) / +5 kg (pierna) por ciclo. Re-test de RM en sem 8; si la estimada sube más que eso, recalcula.
 - **Resto:** doble progresión — todas las series en el tope del rango con RIR≥1 → +2.5 kg barra / +2 kg por mancuerna / un salto de polea, y de vuelta al mínimo del rango.
 - **Descargas (sem 4, 8 y 12):** mitad de series, mismos pesos.
 
@@ -91,7 +91,7 @@ Objetivo: consolidar lo ganado en F2 mientras la carrera sube. Volumen menor, in
 | Ejercicio | Series × Reps | Notas |
 |---|---|---|
 | Sentadilla | 3×5 @ 80-85% | RIR 2 |
-| Press banca | 3×5 @ 80-85% | RIR 2 |
+| Press banca | 3×5 @ 80-85% | RIR 2. Básico de torso |
 | Dominadas lastradas | 3×5-6 | |
 | Hip thrust | 3×8 | |
 | Abducción de cadera con carga | 2×12 | |
@@ -101,7 +101,7 @@ Objetivo: consolidar lo ganado en F2 mientras la carrera sube. Volumen menor, in
 | Ejercicio | Series × Reps | Notas |
 |---|---|---|
 | RDL | 3×5 @ 80-85% | RIR 2 |
-| Press militar | 3×5 @ 80-85% | RIR 2 |
+| Press militar | 3×5 @ 80-85% | RIR 2. Básico de torso |
 | Remo con barra | 3×8 | |
 | Split búlgaro + step-down excéntrico | 2×8/p + 2×8/p | |
 | Elevaciones laterales | 2×12-15 | |

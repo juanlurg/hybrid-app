@@ -66,8 +66,8 @@ interface LoggedSet {
 
 /** What the client needs to run the regression engine locally. */
 export interface ReplayContext {
-  lift: LiftState | null;
-  primary: ReplayPrimary | null;
+  /** One per basic of the day, in session order, each with its own lift. */
+  basics: Array<{ lift: LiftState | null; primary: ReplayPrimary }>;
   week: number;
   config: EngineConfig;
 }
@@ -194,35 +194,40 @@ export function SessionRunner({
    * runs at flush time. No network between a missed set and the answer.
    */
   const replay = useMemo(() => {
-    const { primary } = replayCtx;
-    if (!primary) return null;
-    const primaryExercise = exercises.find(
-      (e) => e.id === primary.programExerciseId,
-    );
-    if (!primaryExercise) return null;
-    const replayLogs = [];
-    for (let i = 0; i < primaryExercise.sets; i++) {
-      const entry = logs[keyOf(primaryExercise.id, i)];
-      if (!entry) continue;
-      replayLogs.push({
-        programExerciseId: primaryExercise.id,
-        position: primaryExercise.position,
-        setIndex: i,
-        reps: primaryExercise.effort === "seconds" ? null : entry.value,
-        seconds: primaryExercise.effort === "seconds" ? entry.value : null,
-        // The hold lands on the weight that was actually missed.
-        weightKg: entry.weightKg ?? primaryExercise.weightKg,
+    // Every basic folds on its own lift; the banner is the one from the
+    // last basic in the session that still has a standing failure.
+    let latest: ReturnType<typeof replayEngine> | null = null;
+    for (const { lift, primary } of replayCtx.basics) {
+      const primaryExercise = exercises.find(
+        (e) => e.id === primary.programExerciseId,
+      );
+      if (!primaryExercise) continue;
+      const replayLogs = [];
+      for (let i = 0; i < primaryExercise.sets; i++) {
+        const entry = logs[keyOf(primaryExercise.id, i)];
+        if (!entry) continue;
+        replayLogs.push({
+          programExerciseId: primaryExercise.id,
+          position: primaryExercise.position,
+          setIndex: i,
+          reps: primaryExercise.effort === "seconds" ? null : entry.value,
+          seconds: primaryExercise.effort === "seconds" ? entry.value : null,
+          // The hold lands on the weight that was actually missed.
+          weightKg: entry.weightKg ?? primaryExercise.weightKg,
+        });
+      }
+      const result = replayEngine({
+        sessionId,
+        lift,
+        primary,
+        logs: replayLogs,
+        undone,
+        week: replayCtx.week,
+        config: replayCtx.config,
       });
+      if (result.banner || !latest) latest = result;
     }
-    return replayEngine({
-      sessionId,
-      lift: replayCtx.lift,
-      primary,
-      logs: replayLogs,
-      undone,
-      week: replayCtx.week,
-      config: replayCtx.config,
-    });
+    return latest;
   }, [exercises, logs, undone, replayCtx, sessionId]);
 
   const lastLiveFailure =

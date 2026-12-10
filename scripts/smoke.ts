@@ -306,10 +306,25 @@ async function main() {
       );
     check("the exercise list was cloned", (exercisesA?.length ?? 0) > 40);
     check(
-      "no slot has two basics",
+      "no slot has two basics on the same lift",
       new Set(
-        exercisesA!.filter((e) => e.is_primary).map((e) => e.slot_id),
+        exercisesA!
+          .filter((e) => e.is_primary)
+          .map((e) => `${e.slot_id}:${e.lift_key}`),
       ).size === exercisesA!.filter((e) => e.is_primary).length,
+    );
+    check(
+      "banca and militar are basics wherever the plan progresses (F2, F3, F4)",
+      ["banca", "militar"].every(
+        (key) =>
+          exercisesA!.filter((e) => e.is_primary && e.lift_key === key)
+            .length === 3,
+      ),
+      JSON.stringify(
+        exercisesA!
+          .filter((e) => e.is_primary)
+          .map((e) => e.lift_key),
+      ),
     );
 
     section("Athlete B — isolation");
@@ -719,6 +734,71 @@ async function main() {
           (afterTop[0].payload as { previous_kg?: number }).previous_kg,
         ) === Number(followed!.fixed_weight_kg),
       `prescribed ${await prescribed()} · ${JSON.stringify(afterTop)}`,
+    );
+
+    // The torso basic of the same day: its own lift, its own regression.
+    const torso = exercisesA!.find(
+      (e) =>
+        e.slot_id === basic!.slot_id && e.is_primary && e.lift_key === "militar",
+    );
+    check("the hip thrust day carries the militar as a second basic", Boolean(torso));
+    const liftState = async (key: string) =>
+      (
+        await a.client
+          .from("lifts")
+          .select("e1rm_kg, penalty, fail_count, hold, hold_at_kg")
+          .eq("user_id", a.id)
+          .eq("key", key)
+          .single()
+      ).data;
+    const torsoSet = (reps: number) => ({
+      programExerciseId: torso!.id,
+      liftKey: "militar",
+      exerciseName: torso!.name,
+      position: torso!.position,
+      setIndex: 0,
+      reps,
+      seconds: null,
+      rir: null,
+      weightKg: 50,
+      loggedAt: `${scheduledOn}T18:20:00.000Z`,
+    });
+    const torsoFlush = (reps: number) =>
+      postSync(
+        envelope({
+          key: null,
+          startedAt: null,
+          sets: [torsoSet(reps)],
+          opKeys: [`${localId}:set:${torso!.position}:0`],
+        }),
+      );
+    const hipBeforeTorso = await liftState("hipthrust");
+    check("a missed militar set lands", (await (await torsoFlush(repFloor - 1)).json()).ok === true);
+    const militarMissed = await liftState("militar");
+    check(
+      "the miss freezes the militar at the weight on the bar",
+      militarMissed?.hold === true &&
+        Number(militarMissed.hold_at_kg) === 50 &&
+        militarMissed.fail_count === 1,
+      JSON.stringify(militarMissed),
+    );
+    check(
+      "and leaves the hip thrust alone",
+      JSON.stringify(await liftState("hipthrust")) ===
+        JSON.stringify(hipBeforeTorso),
+    );
+    await torsoFlush(repFloor - 1);
+    check(
+      "a repeated flush does not escalate the militar",
+      JSON.stringify(await liftState("militar")) ===
+        JSON.stringify(militarMissed),
+    );
+    await torsoFlush(repFloor + 1);
+    const militarFixed = await liftState("militar");
+    check(
+      "correcting the set unwinds the militar hold",
+      militarFixed?.hold === false && militarFixed.fail_count === 0,
+      JSON.stringify(militarFixed),
     );
 
     // A session outside the plan: its own row, no slot behind it.

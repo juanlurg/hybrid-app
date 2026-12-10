@@ -984,7 +984,8 @@ export async function rebuildProgram(input: {
   }
 
   // Slugs outside the catalogue are dropped (the JSON enum makes this
-  // rare); every strength slot then needs exactly one basic.
+  // rare); every strength slot then needs a basic, and never two on the
+  // same lift (or two untracked ones) — each regression has one owner.
   for (const phase of program.phases) {
     for (const slot of phase.slots) {
       slot.exercises = slot.exercises.filter((e) => catalog.has(e.exerciseSlug));
@@ -992,8 +993,13 @@ export async function rebuildProgram(input: {
       const primaries = slot.exercises.filter((e) => e.isPrimary);
       if (primaries.length === 0 && slot.exercises.length > 0) {
         slot.exercises[0].isPrimary = true;
-      } else if (primaries.length > 1) {
-        primaries.slice(1).forEach((e) => (e.isPrimary = false));
+      } else {
+        const seen = new Set<string>();
+        for (const e of primaries) {
+          const key = e.liftKey ?? "";
+          if (seen.has(key)) e.isPrimary = false;
+          seen.add(key);
+        }
       }
     }
   }
