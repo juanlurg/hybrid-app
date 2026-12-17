@@ -647,7 +647,7 @@ export function ProgramEditor({
                 ? `Editar ${slot.label} la cambia en todas las semanas de la fase.`
                 : "Editar una sesión la cambia en todas las semanas de la fase."}
               {editableSlot
-                ? " El básico del día manda: su rango de reps es lo que dispara la regla de regresión. Los accesorios no tocan el motor de pesos."
+                ? " Los básicos mandan: su rango de reps es lo que dispara la regla de regresión. Los accesorios no tocan el motor de pesos."
                 : ""}
             </p>
           </Card>

@@ -233,7 +233,7 @@ export default async function MotorPage({
           `series dentro del rango pone el contador de fallos a cero; la RM ` +
           `vuelve a subir con cada ciclo, no de golpe.`
         : `Sin fallos abiertos: cada ciclo cerrado suma ` +
-          `${formatWeight(incKg)} kg. Solo el básico del día mueve el motor.`;
+          `${formatWeight(incKg)} kg. Solo los básicos mueven el motor.`;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -331,7 +331,7 @@ export default async function MotorPage({
         <Fold
           className="mt-3.5"
           title="Si fallas el rango"
-          summary={`Regla ${RULE_LABEL[config.regressionRule]} · solo el básico del día`}
+          summary={`Regla ${RULE_LABEL[config.regressionRule]} · solo los básicos`}
         >
           <ol className="flex flex-col gap-2.5">
             {ladder.map((cut, i) => {

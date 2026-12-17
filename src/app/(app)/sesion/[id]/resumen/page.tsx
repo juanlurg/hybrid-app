@@ -194,31 +194,36 @@ export default async function ResumenPage({
     );
   }
 
-  /* The básico gets a pill per prescribed set; everything else folds
+  /* Each básico gets a pill per prescribed set; everything else folds
      behind the "accesorios" line. */
-  const primaryEx = planned.find((p) => p.isPrimary) ?? null;
-  const primarySummary = summaries.find((s) => s.isPrimary) ?? null;
   const accessories = summaries.filter((s) => !s.isPrimary);
-  const primaryLogs = primaryEx ? logsFor(primaryEx.id) : [];
-  const primarySets = primaryEx
-    ? Array.from(
-        { length: Math.max(primaryEx.sets, primaryLogs.length) },
-        (_, i) => {
-          const log = primaryLogs.find((l) => l.set_index === i) ?? null;
-          const value = log ? (log.reps ?? log.seconds) : null;
-          return {
-            key: log?.id ?? `pending:${i}`,
-            label:
-              value == null
-                ? null
-                : log?.reps == null
-                  ? `${value}″`
-                  : String(value),
-            missed: log?.missed_range ?? false,
-          };
-        },
-      )
-    : [];
+  const basics = planned
+    .filter((p) => p.isPrimary)
+    .map((ex) => {
+      const exLogs = logsFor(ex.id);
+      return {
+        ex,
+        logs: exLogs,
+        summary: summaries.find((s) => s.key === ex.id)!,
+        sets: Array.from(
+          { length: Math.max(ex.sets, exLogs.length) },
+          (_, i) => {
+            const log = exLogs.find((l) => l.set_index === i) ?? null;
+            const value = log ? (log.reps ?? log.seconds) : null;
+            return {
+              key: log?.id ?? `pending:${i}`,
+              label:
+                value == null
+                  ? null
+                  : log?.reps == null
+                    ? `${value}″`
+                    : String(value),
+              missed: log?.missed_range ?? false,
+            };
+          },
+        ),
+      };
+    });
 
   const missed = logs
     .filter((l) => l.missed_range)
@@ -243,60 +248,78 @@ export default async function ResumenPage({
      Week+1 only exists INSIDE the phase: at the boundary the next phase
      has its own slots and progression, and extrapolating here announced
      weights the engine would never prescribe. */
-  const primaryRow = slotExercises.find((e) => e.is_primary);
   const inPhase = sessionPhase == null || session.week + 1 <= sessionPhase.weeks;
-  const next =
-    primaryRow && inPhase
-      ? resolveExercise(
-          primaryRow,
-          session.week + 1,
-          phaseConfig,
-          liftsByKey,
-          ctx.exerciseSlugs,
+  const nexts = inPhase
+    ? slotExercises
+        .filter((e) => e.is_primary)
+        .map((row) =>
+          resolveExercise(
+            row,
+            session.week + 1,
+            phaseConfig,
+            liftsByKey,
+            ctx.exerciseSlugs,
+          ),
         )
-      : null;
+        .filter((n) => n.breakdown != null)
+        .map((n) => {
+          const lift = ctx.lifts.find((l) => l.key === n.liftKey) ?? null;
+          return {
+            ...n,
+            penaltyPct: lift
+              ? Math.round(
+                  regressionLadder(config.regressionRule)[
+                    Math.min(lift.fail_count ?? 0, 2)
+                  ] * 100,
+                )
+              : 0,
+          };
+        })
+    : [];
   const nextPhase =
     !inPhase && sessionPhase
       ? (ctx.phases.find((p) => p.position === sessionPhase.position + 1) ??
         null)
       : null;
-  const nextLift = next?.liftKey
-    ? (ctx.lifts.find((l) => l.key === next.liftKey) ?? null)
-    : null;
-  const nextPenaltyPct = nextLift
-    ? Math.round(
-        regressionLadder(config.regressionRule)[
-          Math.min(nextLift.fail_count ?? 0, 2)
-        ] * 100,
-      )
-    : 0;
 
-  /* A re-test week: the RM that comes out of the basic's sets, for the
+  /* A re-test week: the RM that comes out of each basic's sets, for the
      athlete to take or leave. Only sets with a noted reserve count. */
-  const retestLift =
-    sessionPhase?.retest_week === session.week && primaryEx?.liftKey
-      ? (ctx.lifts.find((l) => l.key === primaryEx.liftKey) ?? null)
-      : null;
-  const retest = retestLift
-    ? retestRm(
-        primaryLogs.map((l) => ({
-          weightKg: l.weight_kg == null ? null : Number(l.weight_kg),
-          reps: l.reps,
-          rir: l.rir == null ? null : Number(l.rir),
-        })),
-      )
-    : null;
-  const retestKg = retest ? roundToStep(retest.e1rmKg, config.roundingKg) : null;
-  const { data: retestTaken } = retestLift
-    ? await supabase
-        .from("measurements")
-        .select("value")
-        .eq("user_id", athlete.userId)
-        .eq("kind", "rm_estimate")
-        .contains("payload", { session_id: session.id })
-        .limit(1)
-        .maybeSingle()
-    : { data: null };
+  const isRetest = sessionPhase?.retest_week === session.week;
+  const { data: retestsTaken } =
+    isRetest && basics.length > 0
+      ? await supabase
+          .from("measurements")
+          .select("value, payload")
+          .eq("user_id", athlete.userId)
+          .eq("kind", "rm_estimate")
+          .contains("payload", { session_id: session.id })
+      : { data: null };
+  const retests = isRetest
+    ? basics.flatMap((b) => {
+        const lift = ctx.lifts.find((l) => l.key === b.ex.liftKey);
+        if (!lift) return [];
+        const rm = retestRm(
+          b.logs.map((l) => ({
+            weightKg: l.weight_kg == null ? null : Number(l.weight_kg),
+            reps: l.reps,
+            rir: l.rir == null ? null : Number(l.rir),
+          })),
+        );
+        return [
+          {
+            lift,
+            rm,
+            rmKg: rm ? roundToStep(rm.e1rmKg, config.roundingKg) : null,
+            taken:
+              (retestsTaken ?? []).find(
+                (m) =>
+                  (m.payload as { lift_id?: unknown } | null)?.lift_id ===
+                  lift.id,
+              ) ?? null,
+          },
+        ];
+      })
+    : [];
 
   const reverted = engineEvents.filter((e) => e.reverted_at);
   const standing = engineEvents.length - reverted.length;
@@ -460,23 +483,27 @@ export default async function ResumenPage({
           </p>
         ) : null}
 
-        {primarySummary && primaryEx ? (
+        {basics.length > 0 ? (
           <div className="mt-3.5 px-5">
             <Card className="px-4 py-4">
-              <div className="flex items-baseline gap-3">
-                <span className="min-w-0 flex-1 text-[15px] leading-[1.25] font-semibold">
-                  {primarySummary.name}
-                </span>
-                <span className="num flex-none text-[14px] leading-none font-semibold">
-                  {primarySummary.weightLabel}
-                </span>
-              </div>
+              {basics.map((b, i) => (
+                <div key={b.ex.id} className={i > 0 ? "mt-4" : undefined}>
+                  <div className="flex items-baseline gap-3">
+                    <span className="min-w-0 flex-1 text-[15px] leading-[1.25] font-semibold">
+                      {b.summary.name}
+                    </span>
+                    <span className="num flex-none text-[14px] leading-none font-semibold">
+                      {b.summary.weightLabel}
+                    </span>
+                  </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                {primarySets.map((s) => (
-                  <SetPill key={s.key} value={s.label} missed={s.missed} />
-                ))}
-              </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {b.sets.map((s) => (
+                      <SetPill key={s.key} value={s.label} missed={s.missed} />
+                    ))}
+                  </div>
+                </div>
+              ))}
 
               {accessoryList ? (
                 <details className="group mt-1">
@@ -539,7 +566,7 @@ export default async function ResumenPage({
                           <span className="num">{m.weightLabel}</span>
                         </>
                       ) : null}
-                      {m.isPrimary ? " · básico del día" : " · accesorio"}
+                      {m.isPrimary ? " · básico" : " · accesorio"}
                     </div>
                   </div>
                   <div className="flex-none text-right">
@@ -554,47 +581,47 @@ export default async function ResumenPage({
               ))}
             </RowStack>
             <Footnote>
-              Solo el básico del día mueve el motor. Los accesorios fuera de
+              Solo los básicos mueven el motor. Los accesorios fuera de
               rango quedan registrados y nada más.
             </Footnote>
           </>
         ) : null}
 
-        {retestLift ? (
-          <div className="mt-3.5 px-5">
+        {retests.map((r) => (
+          <div key={r.lift.id} className="mt-3.5 px-5">
             <Card className="px-4 py-4">
               <div className="font-display text-[11px] leading-none font-semibold tracking-[0.14em] text-clay uppercase">
-                Re-test de RM · {retestLift.name}
+                Re-test de RM · {r.lift.name}
               </div>
-              {retestTaken ? (
+              {r.taken ? (
                 <p className="mt-2 text-[13px] leading-[1.5] text-mid">
                   Ya está registrado:{" "}
                   <span className="num font-bold text-ink">
-                    {formatWeight(Number(retestTaken.value))} kg
+                    {formatWeight(Number(r.taken.value))} kg
                   </span>
                   .
                 </p>
-              ) : retest && retestKg != null ? (
+              ) : r.rm && r.rmKg != null ? (
                 <>
                   <p className="mt-2 text-[13px] leading-[1.5] text-mid">
                     <span className="num">
-                      {formatWeight(retest.weightKg)} kg × {retest.reps}
+                      {formatWeight(r.rm.weightKg)} kg × {r.rm.reps}
                     </span>{" "}
-                    con <span className="num">{retest.rir}</span> en reserva
+                    con <span className="num">{r.rm.rir}</span> en reserva
                     dan una RM de{" "}
                     <span className="num font-bold text-ink">
-                      {formatWeight(retestKg)} kg
+                      {formatWeight(r.rmKg)} kg
                     </span>
                     . La que usa el motor hoy:{" "}
                     <span className="num">
-                      {formatWeight(Number(retestLift.e1rm_kg))} kg
+                      {formatWeight(Number(r.lift.e1rm_kg))} kg
                     </span>
                     .
                   </p>
                   <RetestButton
-                    liftId={retestLift.id}
-                    liftName={retestLift.name}
-                    rmKg={retestKg}
+                    liftId={r.lift.id}
+                    liftName={r.lift.name}
+                    rmKg={r.rmKg}
                     takenOn={athlete.today}
                     sessionId={session.id}
                     syncs={ctx.profile.sync_rm_after_retest}
@@ -609,7 +636,7 @@ export default async function ResumenPage({
               )}
             </Card>
           </div>
-        ) : null}
+        ))}
 
         <div className="mt-3.5 px-5">
           <Card className="px-4 py-4">
@@ -629,7 +656,7 @@ export default async function ResumenPage({
               <p className="mt-2 text-[12.5px] leading-[1.55] text-mid">
                 {logs.length === 0
                   ? "Esta sesión se cerró sin ninguna serie registrada, así que ni la RM ni los pesos han cambiado."
-                  : "Ninguna serie del básico del día cayó por debajo del rango, así que los pesos siguen el plan."}
+                  : "Ninguna serie de un básico cayó por debajo del rango, así que los pesos siguen el plan."}
               </p>
             ) : (
               <div className="mt-3 flex flex-col gap-3">
@@ -656,42 +683,48 @@ export default async function ResumenPage({
           </Card>
         </div>
 
-        {next?.breakdown ? (
+        {nexts.length > 0 ? (
           <div className="mx-5 mt-3.5">
             <Callout
               eyebrow="La próxima vez"
               eyebrowTone={
-                next.breakdown.isHeld ? "text-warn-panel" : "text-ok-panel"
+                nexts.some((n) => n.breakdown!.isHeld)
+                  ? "text-warn-panel"
+                  : "text-ok-panel"
               }
             >
-              {next.breakdown.isHeld ? (
-                <>
-                  Se repite <span className="num">{next.weightLabel}</span> en{" "}
-                  {next.name.toLowerCase()}, {next.schemeLabel}.{" "}
-                  {nextPenaltyPct > 0 ? (
+              {nexts.map((next, i) => (
+                <span key={next.id} className={i > 0 ? "mt-2 block" : "block"}>
+                  {next.breakdown!.isHeld ? (
                     <>
-                      Otro fallo y la RM estimada baja un{" "}
-                      <span className="num">{nextPenaltyPct}</span> %.
+                      Se repite <span className="num">{next.weightLabel}</span>{" "}
+                      en {next.name.toLowerCase()}, {next.schemeLabel}.{" "}
+                      {next.penaltyPct > 0 ? (
+                        <>
+                          Otro fallo y la RM estimada baja un{" "}
+                          <span className="num">{next.penaltyPct}</span> %.
+                        </>
+                      ) : (
+                        "Otro fallo y el peso se queda congelado otra vez."
+                      )}
                     </>
                   ) : (
-                    "Otro fallo y el peso se queda congelado otra vez."
+                    <>
+                      {next.name}: {next.schemeLabel} a{" "}
+                      <span className="num">{next.weightLabel}</span>, el{" "}
+                      <span className="num">
+                        {Math.round(next.breakdown!.waveFactor * 100)}
+                      </span>{" "}
+                      % de una RM estimada de{" "}
+                      <span className="num">
+                        {formatWeight(next.breakdown!.e1rmKg)}
+                      </span>{" "}
+                      kg.
+                      {next.breakdown!.isDeload ? " Es semana de descarga." : ""}
+                    </>
                   )}
-                </>
-              ) : (
-                <>
-                  {next.name}: {next.schemeLabel} a{" "}
-                  <span className="num">{next.weightLabel}</span>, el{" "}
-                  <span className="num">
-                    {Math.round(next.breakdown.waveFactor * 100)}
-                  </span>{" "}
-                  % de una RM estimada de{" "}
-                  <span className="num">
-                    {formatWeight(next.breakdown.e1rmKg)}
-                  </span>{" "}
-                  kg.
-                  {next.breakdown.isDeload ? " Es semana de descarga." : ""}
-                </>
-              )}
+                </span>
+              ))}
             </Callout>
           </div>
         ) : null}

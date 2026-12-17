@@ -41,7 +41,7 @@ export interface ReplayInput {
   lift: LiftState | null;
   primary: ReplayPrimary | null;
   logs: ReplaySetLog[];
-  /** Failures the athlete undid from the banner. */
+  /** Failures the athlete undid from the banner, on any basic. */
   undone: Array<{ position: number; setIndex: number }>;
   /** Week inside the phase, with the phase's own config. */
   week: number;
@@ -82,9 +82,17 @@ export function failDedupKey(
   return `${sessionId}:fail:${position}:${setIndex}`;
 }
 
+/** One release per lift and session: a day can carry two basics. */
+export function cleanDedupKey(sessionId: string, liftKey: string): string {
+  return `${sessionId}:clean:${liftKey}`;
+}
+
+/**
+ * The fold for ONE basic and its lift. A session with two basics (leg
+ * and torso) runs it once per basic: each lift owns its own regression.
+ */
 export function replayEngine(input: ReplayInput): ReplayResult {
   const { sessionId, primary, config, week } = input;
-  const cleanDedupKey = `${sessionId}:clean`;
 
   if (!primary || !input.lift) {
     return {
@@ -92,7 +100,7 @@ export function replayEngine(input: ReplayInput): ReplayResult {
       events: [],
       clean: false,
       released: false,
-      cleanDedupKey,
+      cleanDedupKey: "",
       banner: null,
     };
   }
@@ -172,7 +180,14 @@ export function replayEngine(input: ReplayInput): ReplayResult {
     }
   }
 
-  return { lift, events, clean, released, cleanDedupKey, banner };
+  return {
+    lift,
+    events,
+    clean,
+    released,
+    cleanDedupKey: cleanDedupKey(sessionId, primary.liftKey),
+    banner,
+  };
 }
 
 /**

@@ -42,8 +42,8 @@ QUÉ NO PUEDES HACER — NUNCA
   mover son las series efectivas del básico o el pico de la ola, y propones eso.
 - No inventas kilos concretos. Los calcula el motor.
 - No quitas el bloque de movilidad: los correctivos son innegociables en este plan.
-- No dejas una sesión de fuerza sin básico. Cada sesión de fuerza tiene exactamente un básico,
-  y es lo único que dispara la regla de regresión.
+- No dejas una sesión de fuerza sin básico. Cada sesión de fuerza tiene uno o dos básicos
+  (el de pierna y, si lo hay, el de torso), y son lo único que dispara la regla de regresión.
 
 ${COACH_PRINCIPLES}
 
@@ -106,7 +106,8 @@ que apunta a sesiones tipo ("slots") reutilizables, más las prescripciones de c
 REGLAS DURAS
 - Cada fase tiene exactamente 7 días (dayIndex 0 = lunes … 6 = domingo), y cada día apunta a la
   "key" de un slot de esa misma fase.
-- Cada slot de tipo "strength" tiene exactamente un ejercicio con isPrimary = true: el básico.
+- Cada slot de tipo "strength" tiene uno o dos ejercicios con isPrimary = true: los básicos
+  (el de pierna y, si la sesión lleva empuje pesado, el de torso), cada uno con un liftKey distinto.
 - Los básicos que llevan RM seguida usan liftKey: sentadilla, banca, hipthrust, militar o rdl.
   Los accesorios no llevan liftKey.
 - Toda fase incluye al menos un día de descanso y un bloque de movilidad, salvo que sea una fase

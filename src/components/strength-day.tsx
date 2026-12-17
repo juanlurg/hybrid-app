@@ -59,7 +59,8 @@ export function StrengthDay({
   children?: React.ReactNode;
 }) {
   const primary = day.primary;
-  const rest = day.exercises.filter((e) => !e.isPrimary);
+  // A second basic (the torso one) leads the list under the panel.
+  const rest = day.exercises.filter((e) => e.id !== primary?.id);
   const restSets = rest.reduce((n, e) => n + e.sets, 0);
 
   const plates = primary && showPlates ? primary.plates : null;
@@ -169,6 +170,7 @@ export function StrengthDay({
                   </div>
                   <div className="num mt-0.5 text-[12.5px] leading-[1.35] font-medium text-mid">
                     {e.schemeLabel}
+                    {e.isPrimary ? ` · básico · RIR ${targetRir}` : ""}
                   </div>
                   {e.notes ? (
                     <div className="mt-0.5 text-[12.5px] leading-[1.4] font-medium text-mid">

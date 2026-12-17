@@ -82,46 +82,36 @@ export default async function SessionPage({
 
   /* ── what the client engine needs to run the fold locally ──── */
   const phaseConfig = phaseEngineConfig(athlete.config, phase);
-  const primaryExercise = day.primary;
-  const primaryRow = primaryExercise
-    ? athlete.ctx.exercises.find((e) => e.id === primaryExercise.id)
-    : null;
-  const liftRow = primaryRow?.lift_key
-    ? (athlete.ctx.lifts.find((l) => l.key === primaryRow.lift_key) ?? null)
-    : null;
+  const primaryRows = athlete.ctx.exercises
+    .filter((e) => e.slot_id === day.slot?.id && e.is_primary && e.lift_key)
+    .sort((a, b) => a.position - b.position);
 
-  // The fold must start from the lift as it was BEFORE this session:
+  // The fold must start from each lift as it was BEFORE this session:
   // events already flushed for it carry that state in their payload.
-  let preLift: LiftState | null = null;
+  const { data: events } = await supabase
+    .from("engine_events")
+    .select("lift_id, dedup_key, created_at, reverted_at, kind, payload")
+    .eq("session_id", id);
   const initialUndone: Array<{ position: number; setIndex: number }> = [];
-  if (liftRow) {
-    const { data: events } = await supabase
-      .from("engine_events")
-      .select("dedup_key, created_at, reverted_at, kind, payload")
-      .eq("session_id", id)
-      .eq("lift_id", liftRow.id);
-    const failEvents = (events ?? []).filter(
+  const basics = primaryRows.map((row) => {
+    const liftRow =
+      athlete.ctx.lifts.find((l) => l.key === row.lift_key) ?? null;
+    const liftEvents = (events ?? []).filter(
+      (e) => liftRow != null && e.lift_id === liftRow.id,
+    );
+    const failEvents = liftEvents.filter(
       (e) =>
         (e.kind === "fail_hold" || e.kind === "fail_penalty") && e.dedup_key,
     );
     // Clean releases rewind too — same rule as the sync route: without
     // their `previous`, correcting a clean session would fold from the
     // already-released state.
-    const rewindEvents = (events ?? []).filter(
+    const rewindEvents = liftEvents.filter(
       (e) =>
         (e.kind === "fail_hold" ||
           e.kind === "fail_penalty" ||
           e.kind === "clean_reset") &&
         e.dedup_key,
-    );
-    preLift = preSessionLiftState(
-      liftStateFrom(liftRow),
-      rewindEvents.map((e) => ({
-        createdAt: e.created_at,
-        previous: parsePreviousLiftState(
-          (e.payload as { previous?: unknown } | null)?.previous,
-        ),
-      })),
     );
     for (const e of failEvents) {
       if (!e.reverted_at || !e.dedup_key) continue;
@@ -134,7 +124,27 @@ export default async function SessionPage({
       const m = e.dedup_key.match(/:fail:(\d+):(\d+)$/);
       if (m) initialUndone.push({ position: +m[1], setIndex: +m[2] });
     }
-  }
+    const preLift: LiftState | null = liftRow
+      ? preSessionLiftState(
+          liftStateFrom(liftRow),
+          rewindEvents.map((e) => ({
+            createdAt: e.created_at,
+            previous: parsePreviousLiftState(
+              (e.payload as { previous?: unknown } | null)?.previous,
+            ),
+          })),
+        )
+      : null;
+    return {
+      lift: preLift,
+      primary: {
+        programExerciseId: row.id,
+        liftKey: row.lift_key!,
+        repMin: repRangeFor(row, session.week, phaseConfig)[0],
+        sets: setsForWeek(row.sets, session.week, phaseConfig),
+      },
+    };
+  });
 
   return (
     <SessionRunner
@@ -162,20 +172,7 @@ export default async function SessionPage({
       initialUndone={initialUndone}
       history={history}
       retest={day.isRetest}
-      replayCtx={{
-        lift: preLift,
-        primary:
-          primaryRow && primaryRow.lift_key
-            ? {
-                programExerciseId: primaryRow.id,
-                liftKey: primaryRow.lift_key,
-                repMin: repRangeFor(primaryRow, session.week, phaseConfig)[0],
-                sets: setsForWeek(primaryRow.sets, session.week, phaseConfig),
-              }
-            : null,
-        week: session.week,
-        config: phaseConfig,
-      }}
+      replayCtx={{ basics, week: session.week, config: phaseConfig }}
       autoRest={athlete.ctx.profile.auto_rest_timer}
       sound={athlete.ctx.profile.rest_sound}
       vibration={athlete.ctx.profile.rest_vibration}
