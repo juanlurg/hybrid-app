@@ -327,6 +327,22 @@ async function main() {
       ),
     );
 
+    check(
+      "the day-A hip thrust is a fixed-load accessory at 70 % of its RM",
+      exercisesA!.filter(
+        (e) =>
+          e.name === "Hip thrust" &&
+          e.load_mode === "fixed" &&
+          e.lift_key == null &&
+          Number(e.fixed_weight_kg) === 105,
+      ).length === 3,
+      JSON.stringify(
+        exercisesA!
+          .filter((e) => e.name === "Hip thrust")
+          .map((e) => [e.load_mode, e.lift_key, e.fixed_weight_kg]),
+      ),
+    );
+
     section("Athlete B — isolation");
     const b = await makeAthlete("b");
     created.push(b.id);
