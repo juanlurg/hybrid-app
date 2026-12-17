@@ -484,11 +484,16 @@ export async function POST(request: Request) {
           }
 
           if (replay.released) {
+            // A release this session already has for this lift keeps its
+            // row, whatever key it was written under.
+            const cleanKey =
+              cleanEvents.find((e) => e.dedup_key)?.dedup_key ??
+              replay.cleanDedupKey;
             const { error: cleanError } = await supabase
               .from("engine_events")
               .upsert(
                 {
-                  dedup_key: replay.cleanDedupKey,
+                  dedup_key: cleanKey,
                   user_id: athlete.userId,
                   program_id: ctx.program.id,
                   lift_id: liftRow.id,
@@ -509,7 +514,7 @@ export async function POST(request: Request) {
             await supabase
               .from("engine_events")
               .update({ reverted_at: null })
-              .eq("dedup_key", replay.cleanDedupKey)
+              .eq("dedup_key", cleanKey)
               .not("reverted_at", "is", null);
           }
 
