@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { queueWatchSync } from "@/lib/data/watch-sync";
 import { createClient, getUser } from "@/lib/supabase/server";
 import { startOfWeek, todayIso } from "@/lib/domain/calendar";
 import { round2 } from "@/lib/engine";
@@ -81,6 +82,7 @@ export async function switchProgram(
   });
   if (error) return { ok: false, error: error.message };
 
+  queueWatchSync(user.id);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -198,6 +200,7 @@ export async function activateProgram(
     detail: `Arranca el ${program.starts_on ?? "—"}. Las RM que ya seguías se conservan.`,
   });
 
+  queueWatchSync(user.id);
   revalidatePath("/", "layout");
   return { ok: true };
 }

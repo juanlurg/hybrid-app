@@ -146,6 +146,15 @@ Session notifications are client-side only: one tray card per session
 tells the truth; no push server, no background countdown, iOS only as an
 installed PWA.
 
+Runs reach the watch through intervals.icu, which forwards its calendar to
+Garmin. `plannedRuns` writes the next 7 days as its workout text and
+`syncWatch` mirrors them: after a plan edit or a skip (`queueWatchSync`), and
+daily from `/api/watch`. It touches only events it marked (`bloques-`), sends
+only what changed, and names them in plain letters and digits — with "·" and
+"'" in a name a Garmin offered no workout at all. Pulse targets are scaled to
+the LTHR intervals.icu holds, so the watch shows the app's bpm. The key lives
+in `watch_links`, outside the profile and the export.
+
 ## Non-negotiables
 
 1. **Only the engine invents weights.** UI reads `ResolvedExercise.weightKg`.

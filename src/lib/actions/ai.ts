@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { loadAthlete, type LoadedAthlete } from "@/lib/data/athlete";
+import { queueWatchSync } from "@/lib/data/watch-sync";
 import { createClient } from "@/lib/supabase/server";
 import {
   GeminiCallError,
@@ -819,6 +820,7 @@ export async function applyProposal(
     });
   }
 
+  queueWatchSync(athlete.userId);
   revalidatePath("/", "layout");
   return { ok: true, applied: appliedCount };
 }
@@ -885,6 +887,7 @@ export async function undoProposal(
     });
   }
 
+  queueWatchSync(athlete.userId);
   revalidatePath("/", "layout");
   return { ok: true };
 }

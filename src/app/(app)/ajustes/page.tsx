@@ -18,6 +18,13 @@ export default async function AjustesPage() {
     .eq("is_template", false)
     .order("created_at", { ascending: false });
 
+  // Never the key itself: the screen only needs to know there is one.
+  const { data: watch } = await supabase
+    .from("watch_links")
+    .select("synced_at, last_error")
+    .eq("user_id", athlete.userId)
+    .maybeSingle();
+
   const exportAgeDays =
     p.last_export_at == null
       ? null
@@ -61,6 +68,12 @@ export default async function AjustesPage() {
           }))}
           email={email}
           exportAgeDays={exportAgeDays}
+          watch={
+            watch && {
+              syncedOn: watch.synced_at?.slice(0, 10) ?? null,
+              error: watch.last_error,
+            }
+          }
           programs={(programRows ?? []).map((row) => ({
             id: row.id,
             name: row.name,

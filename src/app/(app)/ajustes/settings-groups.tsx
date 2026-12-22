@@ -35,6 +35,7 @@ import {
   togglePlate,
   updateProfile,
 } from "@/lib/actions/profile";
+import { linkWatch, unlinkWatch } from "@/lib/actions/watch";
 import { cn } from "@/lib/cn";
 import {
   addDays,
@@ -182,6 +183,7 @@ export function SettingsGroups({
   email,
   programs,
   exportAgeDays,
+  watch,
 }: {
   profile: SettingsProfile;
   lifts: SettingsLift[];
@@ -189,6 +191,8 @@ export function SettingsGroups({
   programs: SettingsProgram[];
   /** Whole days since the last export; null = never. Computed server-side. */
   exportAgeDays: number | null;
+  /** The intervals.icu link, or null when there is none. */
+  watch: { syncedOn: IsoDate | null; error: string | null } | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -206,6 +210,7 @@ export function SettingsGroups({
   );
   const [confirmShift, setConfirmShift] = useState(false);
   const [shifted, setShifted] = useState<number | null>(null);
+  const [watchKey, setWatchKey] = useState("");
 
   const shiftValid = /^\d{4}-\d{2}-\d{2}$/.test(shiftTarget);
   const shiftDelta =
@@ -322,6 +327,19 @@ export function SettingsGroups({
         return;
       }
       setShifted(shiftDelta);
+      router.refresh();
+    });
+  }
+
+  function changeWatch(change: () => ReturnType<typeof linkWatch>) {
+    setError(null);
+    startTransition(async () => {
+      const res = await change();
+      if (!res.ok) {
+        setError(res.error ?? "No se ha podido cambiar el reloj.");
+        return;
+      }
+      setWatchKey("");
       router.refresh();
     });
   }
@@ -670,6 +688,53 @@ export function SettingsGroups({
             }
           />
         </SettingRow>
+
+        {watch ? (
+          <SettingRow
+            name="Carreras al reloj"
+            sub={
+              watch.error ?? (
+                <span className="num">
+                  Los próximos 7 días
+                  {watch.syncedOn
+                    ? `, al día el ${formatDayShort(watch.syncedOn)}`
+                    : null}
+                </span>
+              )
+            }
+          >
+            <Chip disabled={pending} onClick={() => changeWatch(unlinkWatch)}>
+              Quitar
+            </Chip>
+          </SettingRow>
+        ) : (
+          <SettingRow
+            name="Carreras al reloj"
+            sub="Con tu clave de intervals.icu (Settings, Developer Settings), que las pasa a Garmin"
+            below={
+              <form
+                className="flex items-center gap-2.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  changeWatch(() => linkWatch(watchKey));
+                }}
+              >
+                <input
+                  type="password"
+                  value={watchKey}
+                  aria-label="Clave de intervals.icu"
+                  placeholder="Clave"
+                  autoComplete="off"
+                  onChange={(e) => setWatchKey(e.target.value)}
+                  className="h-10 min-w-0 flex-1 rounded-full bg-soft px-3.5 text-[14px] leading-none font-bold"
+                />
+                <Chip type="submit" active disabled={pending || !watchKey.trim()}>
+                  Conectar
+                </Chip>
+              </form>
+            }
+          />
+        )}
       </Group>
 
       {/* ── motor de pesos ─────────────────────────────────────── */}

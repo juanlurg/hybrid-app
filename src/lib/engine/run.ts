@@ -445,49 +445,59 @@ export function structuredBlocks(
 
   if (core.length === 0) return [];
 
-  const isQuality = (b: RunBlockSpec) =>
-    b.kind === "interval" ||
-    (b.kind === "steady" && (b.zone === "Z4" || b.zone === "Z5" || b.zone === "RM"));
-  const hasQuality = structure.some(isQuality);
-  const startsWithQuality = isQuality(structure[0]);
-  const isRaceOrWalk = structure.every(
-    (b) => b.kind === "race" || b.kind === "walk" || b.kind === "rest",
-  );
-
-  if (isRaceOrWalk) return core;
-
+  const { warmUpMin, coolDownMin } = bookends(structure);
   const out: RunBlock[] = [];
-  if (startsWithQuality) {
+  if (warmUpMin > 0) {
     out.push({
       title: "Calentamiento",
       zone: "Z2",
-      duration: "10′",
+      duration: fmtMin(warmUpMin),
       hr: `${z2.loBpm}–${z2.hiBpm}`,
       note: "",
       tone: "easy",
     });
   }
   out.push(...core);
-  if (hasQuality) {
+  if (coolDownMin > 0) {
     out.push({
       title: "Vuelta a la calma",
       zone: "Z1",
-      duration: "10′",
-      hr: `< ${z2.loBpm}`,
-      note: "",
-      tone: "easy",
-    });
-  } else if (structure.some((b) => b.kind === "hills" || b.kind === "strides")) {
-    out.push({
-      title: "Vuelta a la calma",
-      zone: "Z1",
-      duration: "5′",
+      duration: fmtMin(coolDownMin),
       hr: `< ${z2.loBpm}`,
       note: "",
       tone: "easy",
     });
   }
   return out;
+}
+
+/**
+ * The warm-up (Z2) and cool-down (Z1) a structure is wrapped in, in
+ * minutes. Shared by the Carrera screen and the watch, so both run the
+ * same session.
+ */
+export function bookends(structure: RunStructure): {
+  warmUpMin: number;
+  coolDownMin: number;
+} {
+  const isQuality = (b: RunBlockSpec) =>
+    b.kind === "interval" ||
+    (b.kind === "steady" && (b.zone === "Z4" || b.zone === "Z5" || b.zone === "RM"));
+  if (
+    structure.every(
+      (b) => b.kind === "race" || b.kind === "walk" || b.kind === "rest",
+    )
+  ) {
+    return { warmUpMin: 0, coolDownMin: 0 };
+  }
+  return {
+    warmUpMin: isQuality(structure[0]) ? 10 : 0,
+    coolDownMin: structure.some(isQuality)
+      ? 10
+      : structure.some((b) => b.kind === "hills" || b.kind === "strides")
+        ? 5
+        : 0,
+  };
 }
 
 function formatKm(km: number): string {
