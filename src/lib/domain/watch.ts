@@ -56,18 +56,23 @@ function minutes(min: number): string {
  * The structure as intervals.icu workout text. Pulse targets are written
  * as % of `watchLthr`, the LTHR intervals.icu holds, so the watch shows
  * the same bpm as the Carrera screen even when the two differ.
+ *
+ * Huawei drops a step that has no target, so with `everyStep` the ones
+ * run by feel carry a range too wide to ever warn.
  */
 export function workoutText(
   structure: RunStructure,
   lthr: number,
   watchLthr: number,
+  everyStep: boolean,
 ): string {
   const pct = (bpm: number) => Math.round((bpm / watchLthr) * 100);
   const range = (lo: number, hi: number) => ` ${pct(lo)}-${pct(hi)}% LTHR`;
+  const byFeel = everyStep ? range(lthr * Z1_FLOOR, lthr * Z5_CEILING) : "";
   const zones = hrZones(lthr);
   const target = (zone: StructureZone | undefined): string => {
     const z = zones.find((x) => x.key === zone);
-    if (!z) return "";
+    if (!z) return byFeel;
     return range(
       z.key === "Z1" ? lthr * Z1_FLOOR : z.loBpm,
       z.hiBpm ?? lthr * Z5_CEILING,
@@ -80,7 +85,7 @@ export function workoutText(
     const z2 = zones.find((z) => z.key === "Z2")!;
     return [
       `- Calentar 15m${range(lthr * Z1_FLOOR, z2.hiBpm!)}`,
-      "- Test 30m",
+      `- Test 30m${byFeel}`,
       `- Calma 10m${target("Z1")}`,
     ].join("\n");
   }
@@ -96,8 +101,8 @@ export function workoutText(
       const work = b.workSec ?? 20;
       lines.push(
         reps(label, b.repeat ?? 1, [
-          `- ${step} ${work}s`,
-          `- Recuperar ${Math.max(30, REP_SECONDS - work)}s`,
+          `- ${step} ${work}s${byFeel}`,
+          `- Recuperar ${Math.max(30, REP_SECONDS - work)}s${byFeel}`,
         ]),
       );
       continue;
@@ -112,7 +117,7 @@ export function workoutText(
         lines.push(
           reps("Series", b.repeat ?? 1, [
             `- Serie ${length}${target(b.zone)}`,
-            ...(b.recMin ? [`- Recuperar ${minutes(b.recMin)}`] : []),
+            ...(b.recMin ? [`- Recuperar ${minutes(b.recMin)}${byFeel}`] : []),
           ]),
         );
         break;
@@ -120,7 +125,7 @@ export function workoutText(
         lines.push(`- Carrera ${length}${target(b.zone)}`);
         break;
       case "walk":
-        lines.push(`- Caminar ${length}`);
+        lines.push(`- Caminar ${length}${byFeel}`);
         break;
     }
   }
@@ -155,8 +160,9 @@ export function plannedRuns(input: {
   today: IsoDate;
   skip: ReadonlySet<IsoDate>;
   watchLthr: number;
+  everyStep: boolean;
 }): WatchRun[] {
-  const { ctx, config, today, skip, watchLthr } = input;
+  const { ctx, config, today, skip, watchLthr, everyStep } = input;
   const spans = phaseSpans(ctx.phases);
   const runs: WatchRun[] = [];
 
@@ -180,12 +186,13 @@ export function plannedRuns(input: {
           r.week === placed.week,
       )?.structure ?? null,
     );
-    const description = structure
-      ? workoutText(structure, ctx.profile.lthr ?? 168, watchLthr)
-      : // A reworded row has no blocks: send its length, without a target.
-        day.estimatedMinutes > 0
-        ? `- Carrera ${day.estimatedMinutes}m`
-        : "";
+    const description = workoutText(
+      // A reworded row has no blocks: send its length, without a zone.
+      structure ?? [{ kind: "race", workMin: day.estimatedMinutes }],
+      ctx.profile.lthr ?? 168,
+      watchLthr,
+      everyStep,
+    );
     if (!description) continue;
 
     runs.push({

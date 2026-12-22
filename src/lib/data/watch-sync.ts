@@ -47,6 +47,8 @@ const sportSettings = z.array(
   z.object({ types: z.array(z.string()), lthr: z.number().nullish() }),
 );
 
+const account = z.object({ huawei_upload_workouts: z.boolean().nullish() });
+
 const calendarEvents = z.array(
   z.object({
     id: z.number(),
@@ -57,14 +59,22 @@ const calendarEvents = z.array(
   }),
 );
 
-/** The running LTHR intervals.icu turns our percentages back into bpm with. */
-export async function watchLthr(key: string): Promise<number> {
-  const settings = sportSettings.parse(await call(key, "/sport-settings"));
+/**
+ * What the workouts depend on over there: the running LTHR intervals.icu
+ * turns our percentages back into bpm with, and whether they go to a Huawei.
+ */
+export async function watchAccount(
+  key: string,
+): Promise<{ watchLthr: number; everyStep: boolean }> {
+  const [settings, { huawei_upload_workouts }] = await Promise.all([
+    call(key, "/sport-settings").then((r) => sportSettings.parse(r)),
+    call(key, "").then((r) => account.parse(r)),
+  ]);
   const lthr = settings.find((s) => s.types.includes("Run"))?.lthr;
   if (!lthr) {
     throw new WatchError("Falta tu pulso umbral de carrera en intervals.icu.");
   }
-  return lthr;
+  return { watchLthr: lthr, everyStep: huawei_upload_workouts ?? false };
 }
 
 async function ownEvents(key: string) {
@@ -97,9 +107,9 @@ async function push(
   key: string,
 ) {
   const today = todayIso();
-  const [athlete, lthr, current, { data: sessions, error }] = await Promise.all([
+  const [athlete, target, current, { data: sessions, error }] = await Promise.all([
     loadAthleteFor(db, { id: userId, email: null }),
-    watchLthr(key),
+    watchAccount(key),
     ownEvents(key),
     db
       .from("sessions")
@@ -120,7 +130,7 @@ async function push(
         config: athlete.config,
         today,
         skip: settled,
-        watchLthr: lthr,
+        ...target,
       })
     : [];
 

@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import {
   clearWatch,
   syncWatch,
+  watchAccount,
   WatchError,
-  watchLthr,
 } from "@/lib/data/watch-sync";
 import { createClient, getUser } from "@/lib/supabase/server";
 
@@ -25,7 +25,7 @@ export async function linkWatch(apiKey: string): Promise<Result> {
   if (!key) return { ok: false, error: "Pega tu clave de intervals.icu." };
 
   try {
-    await watchLthr(key);
+    await watchAccount(key);
   } catch (cause) {
     return failure(cause);
   }

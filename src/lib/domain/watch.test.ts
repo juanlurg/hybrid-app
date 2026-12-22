@@ -14,7 +14,7 @@ describe("workoutText", () => {
       { kind: "steady", workMin: 35, zone: "Z2" },
       { kind: "strides", repeat: 6, workSec: 20 },
     ];
-    expect(workoutText(s, LTHR, LTHR)).toBe(
+    expect(workoutText(s, LTHR, LTHR, false)).toBe(
       [
         "- Rodaje 35m 81-89% LTHR",
         "",
@@ -31,7 +31,7 @@ describe("workoutText", () => {
     const s: RunStructure = [
       { kind: "interval", repeat: 6, workMin: 3, zone: "Z5", recMin: 2.5 },
     ];
-    expect(workoutText(s, LTHR, LTHR)).toBe(
+    expect(workoutText(s, LTHR, LTHR, false)).toBe(
       [
         "- Calentar 10m 81-89% LTHR",
         "",
@@ -47,16 +47,46 @@ describe("workoutText", () => {
   it("sends the app's bpm even when intervals.icu holds another LTHR", () => {
     // Z2 at 168 is 136–150 ppm; over 182 that is 75–82 %.
     const s: RunStructure = [{ kind: "steady", workMin: 45, zone: "Z2" }];
-    expect(workoutText(s, 168, 182)).toBe("- Rodaje 45m 75-82% LTHR");
+    expect(workoutText(s, 168, 182, false)).toBe("- Rodaje 45m 75-82% LTHR");
   });
 
   it("gives distance in metres and race pace no pulse", () => {
     const s: RunStructure = [{ kind: "race", workKm: 21.1, zone: "RM" }];
-    expect(workoutText(s, LTHR, LTHR)).toBe("- Carrera 21100mtr");
+    expect(workoutText(s, LTHR, LTHR, false)).toBe("- Carrera 21100mtr");
+  });
+
+  it("gives a Huawei a target on every step, wide where the run is by feel", () => {
+    const s: RunStructure = [
+      { kind: "steady", workMin: 25, zone: "Z2" },
+      { kind: "strides", repeat: 4, workSec: 20 },
+    ];
+    expect(workoutText(s, LTHR, LTHR, true)).toBe(
+      [
+        "- Rodaje 25m 81-89% LTHR",
+        "",
+        "Strides 4x",
+        "- Rapido 20s 60-110% LTHR",
+        "- Recuperar 70s 60-110% LTHR",
+        "",
+        "- Calma 5m 60-80% LTHR",
+      ].join("\n"),
+    );
+    const every: RunStructure = [
+      { kind: "walk", workMin: 5 },
+      { kind: "interval", repeat: 3, workKm: 3, zone: "RM", recMin: 3 },
+      { kind: "hills", repeat: 6, workSec: 20 },
+      { kind: "race", workKm: 10 },
+    ];
+    for (const run of [every, [{ kind: "test", workMin: 30 }] as RunStructure]) {
+      const steps = workoutText(run, LTHR, LTHR, true)
+        .split("\n")
+        .filter((l) => l.startsWith("- "));
+      expect(steps.filter((l) => !l.endsWith("% LTHR"))).toEqual([]);
+    }
   });
 
   it("is empty when there is nothing to run", () => {
-    expect(workoutText([{ kind: "rest" }], LTHR, LTHR)).toBe("");
+    expect(workoutText([{ kind: "rest" }], LTHR, LTHR, false)).toBe("");
   });
 });
 
@@ -106,6 +136,7 @@ describe("plannedRuns", () => {
       today,
       skip: new Set(skip),
       watchLthr: LTHR,
+      everyStep: false,
     }).map((r) => [r.external_id, r.name, r.description]);
 
   it("sends runs only, inside the next seven days", () => {
