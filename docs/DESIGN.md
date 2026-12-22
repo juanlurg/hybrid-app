@@ -152,8 +152,15 @@ Garmin. `plannedRuns` writes the next 7 days as its workout text and
 daily from `/api/watch`. It touches only events it marked (`bloques-`), sends
 only what changed, and names them in plain letters and digits — with "·" and
 "'" in a name a Garmin offered no workout at all. Pulse targets are scaled to
-the LTHR intervals.icu holds, so the watch shows the app's bpm. The key lives
-in `watch_links`, outside the profile and the export.
+the LTHR intervals.icu holds, so the watch shows the app's bpm. Work by feel
+carries none, except on a Huawei account: that watch drops a step without a
+target, so it gets a range too wide to warn. The key lives in `watch_links`,
+outside the profile and the export.
+
+They come back when the app opens: `/api/watch/runs` hands the client the
+recorded runs of the last 7 days that fall on a planned one still without
+figures, and it queues them as the same `run_log` "Marcar hecha" writes.
+A run with figures or a skipped day is never touched.
 
 ## Non-negotiables
 

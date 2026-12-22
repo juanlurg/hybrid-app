@@ -710,7 +710,7 @@ export function SettingsGroups({
         ) : (
           <SettingRow
             name="Carreras al reloj"
-            sub="Con tu clave de intervals.icu (Settings, Developer Settings), que las pasa a Garmin"
+            sub="Con tu clave de intervals.icu (Settings, Developer Settings), que las pasa al reloj y las trae hechas"
             below={
               <form
                 className="flex items-center gap-2.5"
