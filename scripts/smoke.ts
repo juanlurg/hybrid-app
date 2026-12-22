@@ -387,6 +387,15 @@ async function main() {
       crossWrite?.message ?? `now ${aLiftAfter?.e1rm_kg}`,
     );
 
+    await a.client.from("watch_links").insert({ user_id: a.id, api_key: "smoke" });
+    const { data: aLink } = await a.client.from("watch_links").select("user_id");
+    const { data: bLinks } = await b.client.from("watch_links").select("user_id");
+    check(
+      "A's intervals.icu key is A's alone",
+      aLink?.length === 1 && bLinks?.length === 0,
+    );
+    await a.client.from("watch_links").delete().eq("user_id", a.id);
+
     const { error: templateWrite } = await a.client
       .from("programs")
       .update({ name: "hijacked" })
@@ -913,6 +922,13 @@ async function main() {
       .from("ai_proposals")
       .select("id");
     check("B cannot see A's proposals", bSeesProposals?.length === 0);
+
+    section("Watch — GET /api/watch");
+    // No cookie, like the cron: the proxy has to let it through.
+    const watchCron = await fetch(`${APP_URL}/api/watch`, {
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET ?? ""}` },
+    });
+    check("the cron gets past the proxy", watchCron.status === 200, `${watchCron.status}`);
 
     section("Claude coach — POST /api/mcp");
     let rpcId = 0;

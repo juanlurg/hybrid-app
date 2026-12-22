@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { loadAthlete } from "@/lib/data/athlete";
+import { queueWatchSync } from "@/lib/data/watch-sync";
 import { createClient } from "@/lib/supabase/server";
 import { formatWeight, nextLoadableWeight, roundToStep } from "@/lib/engine";
 import { seedWeightKg, TIMED_SLUGS } from "@/lib/domain/catalog";
@@ -270,6 +271,7 @@ export async function setDaySlot(
       { onConflict: "phase_id,day_index" },
     );
   if (error) return { ok: false, error: error.message };
+  queueWatchSync(athlete.userId);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -294,6 +296,7 @@ export async function shiftProgram(days: number): Promise<Result> {
   });
   if (error) return { ok: false, error: error.message };
 
+  queueWatchSync(athlete.userId);
   revalidatePath("/", "layout");
   return { ok: true };
 }

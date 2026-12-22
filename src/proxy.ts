@@ -52,8 +52,8 @@ export async function proxy(request: NextRequest) {
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
 
-  // The daily cron has no cookie; the route enforces CRON_SECRET itself.
-  if (pathname === "/api/keepalive") {
+  // The daily crons have no cookie; the routes enforce CRON_SECRET themselves.
+  if (pathname === "/api/keepalive" || pathname === "/api/watch") {
     return response;
   }
 

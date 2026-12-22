@@ -1,0 +1,201 @@
+/**
+ * The plan's runs as intervals.icu workouts, which is how they reach the
+ * athlete's watch. Pure: `src/lib/data/watch-sync.ts` does the sending.
+ */
+
+import {
+  bookends,
+  hrZones,
+  parseStructure,
+  type RunBlockSpec,
+  type RunStructure,
+  type StructureZone,
+} from "@/lib/engine/run";
+import type { EngineConfig } from "@/lib/engine";
+
+import { addDays, placeDate, type IsoDate } from "./calendar";
+import { phaseSpans, resolveDay, type AthleteContext } from "./plan";
+
+/** Days sent ahead — what intervals.icu itself forwards to Garmin. */
+export const WATCH_DAYS = 7;
+
+/** Marks the calendar events this app owns; it never touches any other. */
+export const WATCH_PREFIX = "bloques-";
+
+export interface WatchRun {
+  external_id: string;
+  category: "WORKOUT";
+  type: "Run";
+  start_date_local: string;
+  name: string;
+  description: string;
+}
+
+/** Seconds a hill or stride rep is worth with its recovery — as `structureMinutes`. */
+const REP_SECONDS = 90;
+
+/** A watch needs both ends of a range: Z1 has no floor and Z5 no ceiling. */
+const Z1_FLOOR = 0.6;
+const Z5_CEILING = 1.1;
+
+function duration(b: RunBlockSpec): string | null {
+  if (b.workKm) return `${Math.round(b.workKm * 1000)}mtr`;
+  if (b.workMin) return minutes(b.workMin);
+  if (b.workSec) return `${b.workSec}s`;
+  return null;
+}
+
+function minutes(min: number): string {
+  const secs = Math.round(min * 60);
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m > 0 ? `${m}m` : ""}${s > 0 ? `${s}s` : ""}`;
+}
+
+/**
+ * The structure as intervals.icu workout text. Pulse targets are written
+ * as % of `watchLthr`, the LTHR intervals.icu holds, so the watch shows
+ * the same bpm as the Carrera screen even when the two differ.
+ */
+export function workoutText(
+  structure: RunStructure,
+  lthr: number,
+  watchLthr: number,
+): string {
+  const pct = (bpm: number) => Math.round((bpm / watchLthr) * 100);
+  const range = (lo: number, hi: number) => ` ${pct(lo)}-${pct(hi)}% LTHR`;
+  const zones = hrZones(lthr);
+  const target = (zone: StructureZone | undefined): string => {
+    const z = zones.find((x) => x.key === zone);
+    if (!z) return "";
+    return range(
+      z.key === "Z1" ? lthr * Z1_FLOOR : z.loBpm,
+      z.hiBpm ?? lthr * Z5_CEILING,
+    );
+  };
+  const reps = (label: string, n: number, steps: string[]) =>
+    [`\n${label} ${n}x`, ...steps, ""].join("\n");
+
+  if (structure.some((b) => b.kind === "test")) {
+    const z2 = zones.find((z) => z.key === "Z2")!;
+    return [
+      `- Calentar 15m${range(lthr * Z1_FLOOR, z2.hiBpm!)}`,
+      "- Test 30m",
+      `- Calma 10m${target("Z1")}`,
+    ].join("\n");
+  }
+
+  const { warmUpMin, coolDownMin } = bookends(structure);
+  const lines: string[] = [];
+  if (warmUpMin > 0) lines.push(`- Calentar ${warmUpMin}m${target("Z2")}`);
+
+  for (const b of structure) {
+    if (b.kind === "hills" || b.kind === "strides") {
+      const [label, step] =
+        b.kind === "hills" ? ["Cuestas", "Cuesta"] : ["Strides", "Rapido"];
+      const work = b.workSec ?? 20;
+      lines.push(
+        reps(label, b.repeat ?? 1, [
+          `- ${step} ${work}s`,
+          `- Recuperar ${Math.max(30, REP_SECONDS - work)}s`,
+        ]),
+      );
+      continue;
+    }
+    const length = duration(b);
+    if (!length) continue;
+    switch (b.kind) {
+      case "steady":
+        lines.push(`- Rodaje ${length}${target(b.zone ?? "Z2")}`);
+        break;
+      case "interval":
+        lines.push(
+          reps("Series", b.repeat ?? 1, [
+            `- Serie ${length}${target(b.zone)}`,
+            ...(b.recMin ? [`- Recuperar ${minutes(b.recMin)}`] : []),
+          ]),
+        );
+        break;
+      case "race":
+        lines.push(`- Carrera ${length}${target(b.zone)}`);
+        break;
+      case "walk":
+        lines.push(`- Caminar ${length}`);
+        break;
+    }
+  }
+  if (lines.length === 0) return "";
+  if (coolDownMin > 0) lines.push(`- Calma ${coolDownMin}m${target("Z1")}`);
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/**
+ * Plain letters and digits only: with "·" and "'" in a workout's name a
+ * Garmin stopped offering any workout at all.
+ */
+export function watchName(title: string, prescription: string): string {
+  return `${title} ${prescription}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/(\d)\s*(?:''|["″])/g, "$1 s ")
+    .replace(/(\d)\s*['′]/g, "$1 min ")
+    .replace(/×/g, "x")
+    .replace(/\+/g, " y ")
+    .replace(/(\d),(\d)/g, "$1.$2")
+    .replace(/[^A-Za-z0-9. -]/g, " ")
+    .replace(/\s+/g, " ")
+    .slice(0, 60)
+    .trim();
+}
+
+/** The runs of the next `WATCH_DAYS` days, minus the dates in `skip`. */
+export function plannedRuns(input: {
+  ctx: AthleteContext;
+  config: EngineConfig;
+  today: IsoDate;
+  skip: ReadonlySet<IsoDate>;
+  watchLthr: number;
+}): WatchRun[] {
+  const { ctx, config, today, skip, watchLthr } = input;
+  const spans = phaseSpans(ctx.phases);
+  const runs: WatchRun[] = [];
+
+  for (let i = 0; i < WATCH_DAYS; i++) {
+    const date = addDays(today, i);
+    const placed = placeDate(spans, date);
+    // Outside the season `placeDate` clamps to its nearest day.
+    if (!placed || placed.date !== date || skip.has(date)) continue;
+    const phase = ctx.phases.find((p) => p.id === placed.phase.id)!;
+    const day = resolveDay(
+      { ctx, config, phase, week: placed.week, absoluteWeek: placed.absoluteWeek },
+      placed.dayIndex,
+    );
+    if (!day.sessionType.startsWith("run")) continue;
+
+    const structure = parseStructure(
+      ctx.prescriptions.find(
+        (r) =>
+          r.phase_id === phase.id &&
+          r.slot_id === day.slot?.id &&
+          r.week === placed.week,
+      )?.structure ?? null,
+    );
+    const description = structure
+      ? workoutText(structure, ctx.profile.lthr ?? 168, watchLthr)
+      : // A reworded row has no blocks: send its length, without a target.
+        day.estimatedMinutes > 0
+        ? `- Carrera ${day.estimatedMinutes}m`
+        : "";
+    if (!description) continue;
+
+    runs.push({
+      external_id: `${WATCH_PREFIX}${date}`,
+      category: "WORKOUT",
+      type: "Run",
+      start_date_local: `${date}T00:00:00`,
+      name: watchName(day.title, day.prescription),
+      description,
+    });
+  }
+  return runs;
+}

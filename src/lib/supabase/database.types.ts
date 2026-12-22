@@ -1147,6 +1147,27 @@ export type Database = {
           },
         ]
       }
+      watch_links: {
+        Row: {
+          api_key: string
+          last_error: string | null
+          synced_at: string | null
+          user_id: string
+        }
+        Insert: {
+          api_key: string
+          last_error?: string | null
+          synced_at?: string | null
+          user_id: string
+        }
+        Update: {
+          api_key?: string
+          last_error?: string | null
+          synced_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { loadAthlete } from "@/lib/data/athlete";
+import { queueWatchSync } from "@/lib/data/watch-sync";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import type { SessionStatus } from "@/lib/domain/plan";
@@ -57,6 +58,7 @@ export async function setSessionStatus(input: {
   );
 
   if (error) return { ok: false, error: error.message };
+  queueWatchSync(athlete.userId);
   revalidatePath("/", "layout");
   return { ok: true };
 }
