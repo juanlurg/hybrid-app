@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { SnapshotWriter } from "@/components/session/snapshot-writer";
+import { WatchRuns } from "@/components/session/watch-runs";
 import { requireAthlete } from "@/lib/data/athlete";
 import { formatSeasonRange } from "@/lib/domain/calendar";
 
@@ -27,6 +28,7 @@ export default async function AppLayout({
         config={athlete.config}
         seasonWeeks={athlete.seasonWeeks}
       />
+      <WatchRuns />
       {children}
     </AppShell>
   );

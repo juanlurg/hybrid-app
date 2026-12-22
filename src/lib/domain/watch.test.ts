@@ -4,7 +4,14 @@ import type { RunStructure } from "@/lib/engine/run";
 import { DEFAULT_ENGINE_CONFIG } from "@/lib/engine";
 
 import type { AthleteContext } from "./plan";
-import { plannedRuns, watchName, workoutText } from "./watch";
+import {
+  plannedRuns,
+  recordedRuns,
+  watchName,
+  workoutText,
+  type LoggedRun,
+  type WatchActivity,
+} from "./watch";
 
 const LTHR = 182; // Z2 147–162 · Z4 171–180
 
@@ -101,34 +108,35 @@ describe("watchName", () => {
   });
 });
 
+const slot = (id: string, session_type: string, title: string) => ({
+  id,
+  phase_id: "p1",
+  session_type,
+  title,
+  position: 0,
+});
+// One phase of two weeks from Monday 21 Dec: run Tuesday, bike Thursday.
+const ctx = {
+  profile: { lthr: LTHR },
+  program: {},
+  phases: [
+    { id: "p1", key: "F1", name: "F1", position: 0, weeks: 2, starts_on: "2026-12-21" },
+  ],
+  slots: [slot("run", "run_easy", "Carrera"), slot("bike", "cross", "Rodillo")],
+  days: [
+    { phase_id: "p1", day_index: 1, slot_id: "run" },
+    { phase_id: "p1", day_index: 3, slot_id: "bike" },
+  ],
+  exercises: [],
+  prescriptions: [
+    { phase_id: "p1", slot_id: "run", week: 1, prescription: "40' Z2", structure: [{ kind: "steady", workMin: 40, zone: "Z2" }] },
+    { phase_id: "p1", slot_id: "run", week: 2, prescription: "50' libre", structure: null },
+  ],
+  lifts: [],
+  exerciseSlugs: {},
+} as unknown as AthleteContext;
+
 describe("plannedRuns", () => {
-  const slot = (id: string, session_type: string, title: string) => ({
-    id,
-    phase_id: "p1",
-    session_type,
-    title,
-    position: 0,
-  });
-  // One phase of two weeks from Monday 21 Dec: run Tuesday, bike Thursday.
-  const ctx = {
-    profile: { lthr: LTHR },
-    program: {},
-    phases: [
-      { id: "p1", key: "F1", name: "F1", position: 0, weeks: 2, starts_on: "2026-12-21" },
-    ],
-    slots: [slot("run", "run_easy", "Carrera"), slot("bike", "cross", "Rodillo")],
-    days: [
-      { phase_id: "p1", day_index: 1, slot_id: "run" },
-      { phase_id: "p1", day_index: 3, slot_id: "bike" },
-    ],
-    exercises: [],
-    prescriptions: [
-      { phase_id: "p1", slot_id: "run", week: 1, prescription: "40' Z2", structure: [{ kind: "steady", workMin: 40, zone: "Z2" }] },
-      { phase_id: "p1", slot_id: "run", week: 2, prescription: "50' libre", structure: null },
-    ],
-    lifts: [],
-    exerciseSlugs: {},
-  } as unknown as AthleteContext;
   const plan = (today: string, skip: string[] = []) =>
     plannedRuns({
       ctx,
@@ -155,5 +163,73 @@ describe("plannedRuns", () => {
     expect(plan("2026-12-22", ["2026-12-22"])).toEqual([]);
     expect(plan("2027-01-04")).toEqual([]);
     expect(plan("2026-12-10")).toEqual([]);
+  });
+});
+
+describe("recordedRuns", () => {
+  const run = (date: string, over: Partial<WatchActivity> = {}): WatchActivity => ({
+    date,
+    seconds: 2563,
+    km: 5.01,
+    avgHr: 154,
+    rpe: null,
+    ...over,
+  });
+  const read = (
+    activities: WatchActivity[],
+    logged: Array<[string, LoggedRun]> = [],
+  ) =>
+    recordedRuns({
+      ctx,
+      config: DEFAULT_ENGINE_CONFIG,
+      activities,
+      logged: new Map(logged),
+    });
+
+  it("logs a run against the one planned on its date", () => {
+    expect(read([run("2026-12-22")])).toEqual([
+      {
+        kind: "run_log",
+        key: {
+          phaseId: "p1",
+          slotId: "run",
+          scheduledOn: "2026-12-22",
+          week: 1,
+          dayIndex: 1,
+          sessionType: "run_easy",
+          title: "Carrera",
+        },
+        prescription: "40' Z2",
+        durationMinutes: 2563 / 60,
+        distanceKm: 5.01,
+        avgHr: 154,
+        decouplingPct: null,
+        perceivedEffort: null,
+        notes: "",
+        loggedAt: expect.any(String),
+      },
+    ]);
+  });
+
+  it("takes the longest of the day and ignores days without a planned run", () => {
+    const ops = read([
+      run("2026-12-22", { seconds: 300 }),
+      run("2026-12-22", { seconds: 2400 }),
+      run("2026-12-23"),
+      run("2026-12-24"),
+      run("2026-12-15"),
+    ]);
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({ durationMinutes: 40 });
+  });
+
+  it("leaves a closed day alone and keeps the RPE of one only ticked", () => {
+    const day = run("2026-12-22", { rpe: 3 });
+    expect(
+      read([day], [["2026-12-22", { closed: true, rpe: null, notes: "" }]]),
+    ).toEqual([]);
+    expect(
+      read([day], [["2026-12-22", { closed: false, rpe: 6, notes: "bien" }]]),
+    ).toMatchObject([{ perceivedEffort: 6, notes: "bien", avgHr: 154 }]);
   });
 });
