@@ -141,7 +141,7 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
     <SessionRunner
       sessionId={sessionId}
       sessionKey={local.key}
-      label={`${day.label} · sin conexión`}
+      label={`${day.title} · sin conexión`}
       exercises={day.exercises}
       initialLogs={initialLogs}
       initialUndone={local.undoneFailures}

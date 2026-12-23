@@ -45,8 +45,7 @@ export function LiftPicker({
               });
             }}
             className={cn(
-              "flex min-h-11 items-center rounded-full px-3 text-[11.5px] whitespace-nowrap uppercase",
-              isActive ? "font-bold" : "bg-surface text-mid",
+              !isActive && "bg-surface",
               pending && !isActive && "opacity-55",
             )}
           >

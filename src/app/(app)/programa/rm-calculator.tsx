@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { RetestButton } from "@/components/retest-button";
-import { Card, HeroNumber, Stepper } from "@/components/ui/kit";
+import { Chip, HeroNumber, Stepper } from "@/components/ui/kit";
 import {
   EPLEY_MAX_REPS,
   epley1RM,
@@ -47,25 +47,18 @@ export function RmCalculator({
   // No inset of its own: the folded row on Programa supplies it.
   return (
     <>
-      {/* Wraps rather than scrolls, like the Progreso picker. */}
-      <div className="flex flex-wrap gap-1 rounded-md border border-edge bg-soft p-1">
-        {lifts.map((l) => {
-          const isActive = l.key === lift.key;
-          return (
-            <button
-              key={l.key}
-              type="button"
-              aria-pressed={isActive}
-              onClick={() => setActiveKey(l.key)}
-              className={cn(
-                "font-display min-w-[74px] flex-1 rounded-sm px-3 py-2.5 text-center text-[11px] leading-none font-semibold tracking-[0.08em] whitespace-nowrap uppercase",
-                isActive ? "bg-strength text-on-strength" : "text-mid",
-              )}
-            >
-              {l.name}
-            </button>
-          );
-        })}
+      {/* Wraps rather than scrolls, like the picker on /motor. */}
+      <div className="flex flex-wrap gap-1.5">
+        {lifts.map((l) => (
+          <Chip
+            key={l.key}
+            active={l.key === lift.key}
+            aria-pressed={l.key === lift.key}
+            onClick={() => setActiveKey(l.key)}
+          >
+            {l.name}
+          </Chip>
+        ))}
       </div>
 
       {/* Keyed: changing the basic reloads the form with that basic's set. */}
@@ -107,11 +100,11 @@ function Estimate({
 
   return (
     <>
-      <div className="mt-4 flex items-baseline gap-3 text-[11px] leading-none">
-        <span className="font-display flex-1 font-semibold tracking-[0.12em] text-mid uppercase">
+      <div className="mt-5 flex items-baseline gap-3 leading-none">
+        <span className="flex-1 text-[14px] font-bold">
           Serie de referencia
         </span>
-        <span className="font-display font-medium text-ghost uppercase">
+        <span className="num text-[12.5px] font-semibold text-mid">
           {lift.lastSet
             ? `última · ${lift.lastSet.on}`
             : "sin series registradas"}
@@ -120,12 +113,12 @@ function Estimate({
 
       {/* The unit rides in the label: two steppers side by side already fill
           the inset width on a phone. */}
-      <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-        <div className="min-w-0 rounded-lg border border-line bg-surface px-3 py-3">
-          <div className="font-display text-[11px] leading-none font-semibold tracking-[0.12em] text-faint uppercase">
-            Peso · kg
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <div className="text-[12px] leading-none font-semibold text-mid">
+            Peso, kg
           </div>
-          <div className="mt-2.5">
+          <div className="mt-2">
             <Stepper
               label={`el peso de la serie de ${lift.name}`}
               value={formatWeight(weightKg)}
@@ -137,11 +130,11 @@ function Estimate({
           </div>
         </div>
 
-        <div className="min-w-0 rounded-lg border border-line bg-surface px-3 py-3">
-          <div className="font-display text-[11px] leading-none font-semibold tracking-[0.12em] text-faint uppercase">
+        <div className="min-w-0">
+          <div className="text-[12px] leading-none font-semibold text-mid">
             Repeticiones
           </div>
-          <div className="mt-2.5">
+          <div className="mt-2">
             <Stepper
               compact
               label={`las repeticiones de la serie de ${lift.name}`}
@@ -155,7 +148,7 @@ function Estimate({
         </div>
       </div>
 
-      <div className="mt-1.5 flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2.5">
+      <div className="mt-3.5 flex items-center gap-1.5">
         <span className="flex-1 text-[12px] leading-none font-semibold text-mid">
           Te quedaban
         </span>
@@ -179,29 +172,21 @@ function Estimate({
         ))}
       </div>
 
-      <Card className="mt-1.5 px-4 py-4">
-        <div className="font-display text-[11px] leading-none font-semibold tracking-[0.12em] text-warn uppercase">
+      <div className="mt-4 border-t border-line pt-4">
+        <div className="text-[11px] leading-none font-bold tracking-[0.13em] text-clay uppercase">
           RM estimada · {formatWeight(weightKg)} kg × {reps}
           {rir > 0 ? ` + ${rir}` : ""}
         </div>
-        <HeroNumber
-          size="md"
-          value={formatWeight(estimateKg)}
-          unit="kg"
-          lines={
-            <>
-              {deltaKg === 0
-                ? `clavada con la RM en uso, ${formatWeight(lift.e1rmKg)} kg`
-                : `${deltaKg > 0 ? "+" : "−"}${formatWeight(Math.abs(deltaKg))} kg sobre la RM en uso, ${formatWeight(lift.e1rmKg)} kg`}
-              {roundedKg === estimateKg ? null : (
-                <span className="block text-faint">
-                  al paso de redondeo, {formatWeight(roundedKg)} kg
-                </span>
-              )}
-            </>
-          }
-        />
-      </Card>
+        <HeroNumber value={formatWeight(estimateKg)} unit="kg" />
+        <p className="num mt-2.5 text-[13px] leading-[1.5] font-medium text-mid">
+          {deltaKg === 0
+            ? `Clavada con la RM en uso, ${formatWeight(lift.e1rmKg)} kg.`
+            : `${deltaKg > 0 ? "+" : "−"}${formatWeight(Math.abs(deltaKg))} kg sobre la RM en uso, ${formatWeight(lift.e1rmKg)} kg.`}
+          {roundedKg === estimateKg
+            ? null
+            : ` Redondeada, ${formatWeight(roundedKg)} kg.`}
+        </p>
+      </div>
 
       {roundedKg === lift.e1rmKg ? null : (
         <RetestButton
@@ -214,7 +199,7 @@ function Estimate({
         />
       )}
 
-      <p className="mt-3 text-[11px] leading-[1.5] text-faint">
+      <p className="mt-3 text-[12.5px] leading-[1.5] font-medium text-mid">
         Epley cuenta la serie como llevada al límite, así que las reps que te
         quedaban se suman a las hechas. Por encima de diez la fórmula infla la
         RM: el test bueno es una serie de 3 a 6.

@@ -58,7 +58,7 @@ export default async function AjustesPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar title="Ajustes" href="/programa" />
-      <div className="flex-1 overflow-auto">
+      <div className="no-scrollbar under-tabs flex-1 overflow-auto">
         <SettingsGroups
           profile={profile}
           lifts={ctx.lifts.map((l) => ({

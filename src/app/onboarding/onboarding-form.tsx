@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import {
@@ -35,13 +36,13 @@ export function OnboardingForm({
     <div className="flex min-h-dvh flex-col bg-bg">
       <header className="flex-none px-5 pt-6 pb-2">
         <div className="mx-auto w-full max-w-xl">
-          <div className="font-display text-[13px] leading-none font-bold tracking-[0.18em]">
-            BLOQUES
+          <div className="text-[17px] leading-none font-extrabold tracking-[-0.01em]">
+            Bloques
           </div>
-          <h1 className="font-display mt-4 text-[30px] leading-[1.05] font-bold tracking-[-0.02em]">
+          <h1 className="mt-5 text-[32px] leading-[1.1] font-extrabold tracking-[-0.02em]">
             Monta tu temporada
           </h1>
-          <p className="mt-3 text-[12.5px] leading-[1.5] text-mid">
+          <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
             Elige el plan de partida y cuándo empieza. Los pesos los calcula
             el motor, y todo se puede cambiar después.
           </p>
@@ -51,36 +52,40 @@ export function OnboardingForm({
       <form action={action} className="mx-auto w-full max-w-xl flex-1 px-5 py-7">
         <input type="hidden" name="template" value={selected} />
 
-        <div className="font-display text-[11px] leading-none font-semibold tracking-[0.14em] text-mid uppercase">
+        <div className="text-[17px] leading-tight font-extrabold tracking-[-0.01em]">
           Plan de partida
         </div>
-        <div className="mt-3 flex flex-col gap-1.5">
+        <div className="mt-3 flex flex-col gap-2.5">
           {templates.map((t) => (
             <button
               key={t.slug}
               type="button"
+              aria-pressed={selected === t.slug}
               onClick={() => setSelected(t.slug)}
               className={cn(
-                "rounded-lg px-4 py-4 text-left",
-                selected === t.slug
-                  ? "border-[1.5px] border-clay-line bg-clay-soft"
-                  : "border border-line bg-surface",
+                "rounded-2xl bg-surface px-4 py-4 text-left shadow-card",
+                selected === t.slug &&
+                  "bg-clay-soft shadow-[inset_0_0_0_2px_var(--clay-line)]",
               )}
             >
-              <div className="flex items-baseline gap-3">
-                <span className="flex-1 text-[14px] leading-[1.2] font-semibold">
+              <div className="flex items-center gap-3">
+                <span className="flex-1 text-[15px] leading-[1.25] font-bold">
                   {t.name}
                 </span>
                 <span
                   className={cn(
-                    "h-4 w-4 flex-none rounded-full border",
+                    "flex h-6 w-6 flex-none items-center justify-center rounded-full",
                     selected === t.slug
-                      ? "border-clay-line bg-strength"
-                      : "border-hairline",
+                      ? "bg-strength text-on-strength"
+                      : "shadow-[inset_0_0_0_2px_var(--hairline)]",
                   )}
-                />
+                >
+                  {selected === t.slug ? (
+                    <Check aria-hidden size={14} strokeWidth={3} />
+                  ) : null}
+                </span>
               </div>
-              <p className="mt-2 text-[12.5px] leading-[1.45] text-mid">
+              <p className="mt-1.5 text-[13px] leading-[1.45] font-medium text-mid">
                 {t.goal}
               </p>
             </button>
@@ -133,7 +138,7 @@ export function OnboardingForm({
           <SubmitBar pendingLabel="Montando el plan…">Empezar</SubmitBar>
         </div>
 
-        <p className="mt-5 text-[12.5px] leading-[1.55] text-mid">
+        <p className="mt-5 text-[12.5px] leading-[1.5] font-medium text-mid">
           Las RM de partida vienen del plan y son una estimación. Corrígelas en
           Plan → Tus RM antes de la primera sesión pesada: son lo que el motor
           usa para calcular cada peso.

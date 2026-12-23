@@ -13,18 +13,18 @@ export function Field({
 }: ComponentProps<"input"> & { label: string; hint?: string }) {
   return (
     <label className="block">
-      <span className="font-display text-[11px] leading-none font-semibold tracking-[0.14em] text-mid uppercase">
+      <span className="block text-[13px] leading-none font-bold text-body">
         {label}
       </span>
       <input
         className={cn(
-          "mt-2 h-12 w-full rounded-md border border-edge bg-surface px-3 text-[14px] font-medium text-ink",
+          "mt-2 h-14 w-full rounded-lg bg-surface px-4 text-[16px] font-semibold text-ink shadow-raised",
           className,
         )}
         {...rest}
       />
       {hint ? (
-        <span className="mt-1.5 block text-[11px] leading-[1.4] text-faint">
+        <span className="mt-2 block text-[12.5px] leading-[1.4] font-medium text-mid">
           {hint}
         </span>
       ) : null}
@@ -44,7 +44,7 @@ export function SubmitBar({
     <button
       type="submit"
       disabled={pending}
-      className="font-display flex h-14 w-full items-center justify-center rounded-xl bg-strength text-[14px] leading-none font-bold tracking-[0.1em] text-on-strength uppercase active:opacity-85 disabled:opacity-50"
+      className="flex h-14 w-full items-center justify-center rounded-xl bg-strength text-[16px] leading-none font-bold text-on-strength shadow-cta active:opacity-85 disabled:opacity-50"
     >
       {pending ? pendingLabel : children}
     </button>
@@ -61,8 +61,8 @@ export function Alert({
   return (
     <div
       className={cn(
-        "rounded-r-sm border-l-[4px] py-1 pl-3 text-[12px] leading-[1.5]",
-        tone === "error" ? "border-fail" : "border-ok",
+        "rounded-lg px-3.5 py-3 text-[13px] leading-[1.45] font-semibold",
+        tone === "error" ? "bg-fail-soft text-fail" : "bg-ok-soft text-ok",
       )}
       role={tone === "error" ? "alert" : "status"}
     >

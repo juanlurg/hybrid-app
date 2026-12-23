@@ -168,8 +168,8 @@ export function ExtraForm({
           ))}
         </div>
 
-        <div className="mt-3 flex items-center gap-1">
-          <span className="w-9 flex-none text-[12px] leading-none font-bold text-mid">
+        <div className="mt-3.5 grid grid-cols-5 gap-1.5">
+          <span className="col-span-5 text-[12px] leading-none font-semibold text-mid">
             RPE
           </span>
           {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
@@ -179,7 +179,7 @@ export function ExtraForm({
               aria-pressed={rpe === n}
               onClick={() => setRpe((v) => (v === n ? null : n))}
               className={cn(
-                "num flex h-10 min-w-0 flex-1 items-center justify-center rounded-[10px] text-[13px] leading-none font-bold",
+                "num flex h-11 items-center justify-center rounded-md text-[15px] leading-none font-bold",
                 rpe === n ? "bg-run text-on-run" : "bg-soft text-ink",
               )}
             >
@@ -205,7 +205,7 @@ export function ExtraForm({
         </p>
       ) : null}
 
-      <div className="sticky bottom-0 flex flex-none gap-2.5 bg-bg px-4 pt-3.5 pb-3">
+      <div className="sticky bottom-0 mt-auto flex flex-none gap-2.5 bg-bg px-4 pt-3.5 pb-3">
         {editing ? (
           confirmDelete ? (
             <div className="flex h-14 flex-none items-center gap-4 rounded-xl bg-surface px-4 shadow-raised">

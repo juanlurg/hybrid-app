@@ -11,10 +11,10 @@ export default function SignUpPage() {
 
   return (
     <div>
-      <h1 className="font-display text-[32px] leading-[1] font-bold tracking-[-0.02em]">
+      <h1 className="text-[34px] leading-[1.1] font-extrabold tracking-[-0.02em]">
         Crear cuenta
       </h1>
-      <p className="mt-3 text-[12.5px] leading-[1.5] text-mid">
+      <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
         Empiezas con el Plan Maestro y lo haces tuyo desde el primer día.
       </p>
 
@@ -41,8 +41,8 @@ export default function SignUpPage() {
         <SubmitBar pendingLabel="Creando…">Crear cuenta</SubmitBar>
       </form>
 
-      <div className="mt-6 text-[12px]">
-        <Link href="/entrar" className="font-semibold underline">
+      <div className="mt-4">
+        <Link href="/entrar" className="inline-flex min-h-11 items-center text-[14px] font-bold text-clay">
           Ya tengo cuenta
         </Link>
       </div>

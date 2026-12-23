@@ -125,14 +125,14 @@
 
     --ink: #1f1d1b;
     --body: #4a423c;
-    --mid: #6b6058;
+    --mid: #685d55;
     --faint: #75685f;
     --ghost: #b9a597;
 
-    --strength: #c25e33;
+    --strength: #ba5830;
     --on-strength: #ffffff;
-    --clay: #b4522b;
-    --clay-line: #c25e33;
+    --clay: #a94b26;
+    --clay-line: #ba5830;
     --clay-soft: #fbefe8;
     --clay-edge: #efc3ae;
     --clay-dim: #92411f;
@@ -142,7 +142,7 @@
     --run-mist: #a9c3cf;
     --quiet: #e7dad1;
 
-    --ok: #4e7a52;
+    --ok: #48734c;
     --ok-soft: #e7efe4;
     --ok-bright: #5f8f63;
     --warn: #92411f;
@@ -179,10 +179,10 @@
     --panel-soft: #4a423c;
     --panel-well: #e7dad1;
     --panel-line: rgb(31 29 27 / 0.08);
-    --clay-panel: #b4522b;
+    --clay-panel: #a94b26;
     --warn-panel: #92411f;
     --fail-panel: #b23a2b;
-    --ok-panel: #4e7a52;
+    --ok-panel: #48734c;
     --plate-15: #b4522b;
     --plate-20: #c25e33;
 
@@ -196,7 +196,7 @@
     --faint: #a39488;
     --ghost: #6e625a;
 
-    --strength: #c25e33;
+    --strength: #ba5830;
     --on-strength: #ffffff;
     --clay: #e8936b;
     --clay-line: #d76e3f;
@@ -243,9 +243,37 @@
     overscroll-behavior-y: none;
   }
 
+  /* Every tap answers under the finger. A control with its own `active:`
+     utility keeps it; the browser's grey flash never shows. */
+  a,
+  button,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :where(a, button:not(:disabled), summary):active {
+    opacity: 0.6;
+  }
+
   input::placeholder,
   textarea::placeholder {
     color: var(--faint);
+  }
+}
+
+/*
+ * A scroller that ends in the floating tab bar: it runs to the bottom of
+ * the screen and passes under the bar instead of being cut above it. The
+ * 92px is what `AppShell` reserves for the bar on a phone.
+ */
+@utility under-tabs {
+  padding-bottom: 24px;
+  @media (width < 48rem) {
+    margin-bottom: calc(-92px - var(--safe-bottom));
+    padding-bottom: calc(116px + var(--safe-bottom));
   }
 }
 

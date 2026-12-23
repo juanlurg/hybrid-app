@@ -383,7 +383,9 @@ export function SettingsGroups({
         </div>
       ) : null}
 
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-5 pt-3.5 pb-0.5">
+      {/* The index stays put: with ~29 rows below it, a jump is worth most
+          from the middle of the screen. */}
+      <div className="no-scrollbar sticky top-0 z-[5] flex gap-1.5 overflow-x-auto bg-bg px-5 py-2">
         {SECTIONS.map((s) => (
           <Chip
             key={s.id}
@@ -393,7 +395,7 @@ export function SettingsGroups({
                 ?.scrollIntoView({ behavior: "smooth", block: "start" })
             }
             className={cn(
-              "bg-surface px-3 py-2 shadow-raised",
+              "bg-surface shadow-raised",
               s.id === "ajustes-peligro" && "bg-fail-soft text-fail",
             )}
           >
@@ -403,7 +405,7 @@ export function SettingsGroups({
       </div>
 
       {/* ── atleta ─────────────────────────────────────────────── */}
-      <div id="ajustes-atleta" className="scroll-mt-2" />
+      <div id="ajustes-atleta" className="scroll-mt-10" />
       <SectionLabel right={status()}>Atleta</SectionLabel>
       <Group>
         <SettingRow name="Nombre" sub="Cómo te llama la app">
@@ -456,7 +458,7 @@ export function SettingsGroups({
       </Group>
 
       {/* ── sesión ─────────────────────────────────────────────── */}
-      <div id="ajustes-sesion" className="scroll-mt-2" />
+      <div id="ajustes-sesion" className="scroll-mt-10" />
       <SectionLabel right={status()}>Sesión</SectionLabel>
       <Group>
         <SettingRow
@@ -513,7 +515,7 @@ export function SettingsGroups({
       </Group>
 
       {/* ── equipo ─────────────────────────────────────────────── */}
-      <div id="ajustes-equipo" className="scroll-mt-2" />
+      <div id="ajustes-equipo" className="scroll-mt-10" />
       <SectionLabel right={status("gimnasio de casa")}>Equipo</SectionLabel>
       <Group>
         <SettingRow name="Barra" sub="La barra con la que levantas en casa">
@@ -661,7 +663,7 @@ export function SettingsGroups({
       </Group>
 
       {/* ── carrera ────────────────────────────────────────────── */}
-      <div id="ajustes-carrera" className="scroll-mt-2" />
+      <div id="ajustes-carrera" className="scroll-mt-10" />
       <SectionLabel right={status("zonas y datos")}>Carrera</SectionLabel>
       <Group>
         <SettingRow
@@ -738,7 +740,7 @@ export function SettingsGroups({
       </Group>
 
       {/* ── motor de pesos ─────────────────────────────────────── */}
-      <div id="ajustes-motor" className="scroll-mt-2" />
+      <div id="ajustes-motor" className="scroll-mt-10" />
       <SectionLabel right={status()}>Motor de pesos</SectionLabel>
       {/* Folded: these move every future load and are set once, not
           weekly. The summary says what is set without opening it. */}
@@ -887,7 +889,7 @@ export function SettingsGroups({
       </details>
 
       {/* ── datos ──────────────────────────────────────────────── */}
-      <div id="ajustes-datos" className="scroll-mt-2" />
+      <div id="ajustes-datos" className="scroll-mt-10" />
       <SectionLabel right={status()}>Datos</SectionLabel>
       <SyncStatus />
       <Group>
@@ -966,7 +968,7 @@ export function SettingsGroups({
       {/* ── cuenta y registro ──────────────────────────────────── */}
       {/* The rows that do nothing to the plan live together, at the end:
           a saturated screen cannot afford inert rows up top. */}
-      <div id="ajustes-cuenta" className="scroll-mt-2" />
+      <div id="ajustes-cuenta" className="scroll-mt-10" />
       <SectionLabel right={status()}>Cuenta y registro</SectionLabel>
       <Group>
         <SettingRow name="Correo" sub="La cuenta con la que entras">
@@ -1003,7 +1005,7 @@ export function SettingsGroups({
 
       {/* ── zona de peligro ────────────────────────────────────── */}
       {/* Bulk moves and deletions do not sit beside the export button. */}
-      <div id="ajustes-peligro" className="scroll-mt-2" />
+      <div id="ajustes-peligro" className="scroll-mt-10" />
       <SectionLabel right={status()}>
         <span className="text-fail">Zona de peligro</span>
       </SectionLabel>

@@ -61,7 +61,6 @@ interface DayView {
 interface SlotView {
   id: string;
   key: string;
-  label: string;
   title: string;
   group: SessionGroup;
 }
@@ -198,7 +197,7 @@ export function ProgramEditor({
     });
   }
 
-  const cardTitle = slot?.label ?? day.title;
+  const cardTitle = slot?.title ?? day.title;
   const cardWeekday = orphanSlotId ? "Sin día asignado" : day.dayLabel;
   const cardMeta = editableSlot
     ? [
@@ -219,7 +218,7 @@ export function ProgramEditor({
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar title="Semana tipo" href="/programa" />
 
-      <div className="min-h-0 flex-1 overflow-auto pb-6">
+      <div className="no-scrollbar under-tabs min-h-0 flex-1 overflow-auto">
         {/* Any phase is editable, not just the one being lived. */}
         {phaseOptions.length > 1 ? (
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-5 pt-3.5 pb-0.5">
@@ -303,13 +302,13 @@ export function ProgramEditor({
                     setAddOpen(false);
                   }}
                   className={cn(
-                    "flex h-9 items-center rounded-full px-3.5 text-[13px] leading-none font-bold",
+                    "flex h-10 items-center rounded-full px-3.5 text-[13px] leading-none font-bold",
                     orphanSlotId === s.id
                       ? "bg-clay-soft text-clay ring-2 ring-strength ring-inset"
                       : "bg-surface text-body shadow-raised",
                   )}
                 >
-                  {s.label}
+                  {s.title}
                 </button>
               ))}
             </div>
@@ -339,7 +338,7 @@ export function ProgramEditor({
                   setEditing((v) => !v);
                   setAddOpen(false);
                 }}
-                className="flex h-9 flex-none items-center rounded-full bg-soft px-3.5 text-[13px] leading-none font-bold"
+                className="flex h-10 flex-none items-center rounded-full bg-soft px-3.5 text-[13px] leading-none font-bold"
               >
                 {editing ? "Listo" : "Editar"}
               </button>
@@ -358,7 +357,7 @@ export function ProgramEditor({
                         run(() => setDaySlot(phase.id, day.dayIndex, s.id))
                       }
                     >
-                      {s.label}
+                      {s.title}
                     </Chip>
                   ))}
                 </div>
@@ -644,7 +643,7 @@ export function ProgramEditor({
 
             <p className="mx-2.5 mt-3 mb-1 text-[12.5px] leading-[1.5] font-medium text-mid">
               {slot
-                ? `Editar ${slot.label} la cambia en todas las semanas de la fase.`
+                ? `Editar ${slot.title} la cambia en todas las semanas de la fase.`
                 : "Editar una sesión la cambia en todas las semanas de la fase."}
               {editableSlot
                 ? " Los básicos mandan: su rango de reps es lo que dispara la regla de regresión. Los accesorios no tocan el motor de pesos."
@@ -811,7 +810,7 @@ export function ProgramEditor({
                           aria-label={`Bajar la semana ${i + 1} del ciclo`}
                           disabled={pending}
                           onClick={() => run(() => setWaveStep(i, -0.01, phase.id))}
-                          className="flex h-[30px] flex-1 items-center justify-center rounded-full bg-soft text-body disabled:opacity-40"
+                          className="flex h-10 flex-1 items-center justify-center rounded-full bg-soft text-body disabled:opacity-40"
                         >
                           <Minus aria-hidden size={14} />
                         </button>
@@ -820,7 +819,7 @@ export function ProgramEditor({
                           aria-label={`Subir la semana ${i + 1} del ciclo`}
                           disabled={pending}
                           onClick={() => run(() => setWaveStep(i, 0.01, phase.id))}
-                          className="flex h-[30px] flex-1 items-center justify-center rounded-full bg-soft text-body disabled:opacity-40"
+                          className="flex h-10 flex-1 items-center justify-center rounded-full bg-soft text-body disabled:opacity-40"
                         >
                           <Plus aria-hidden size={14} />
                         </button>

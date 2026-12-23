@@ -180,7 +180,7 @@ export default async function CarreraPage({
 
       {/* The action bar sticks to the bottom of this scrollport, so the
           form has to live inside it. */}
-      <div className="no-scrollbar flex-1 overflow-auto">
+      <div className="no-scrollbar flex flex-1 flex-col overflow-auto">
         <div className="px-5 pt-3.5">
           <Card>
             <div className="text-[11px] leading-none font-bold tracking-[0.13em] text-run uppercase">

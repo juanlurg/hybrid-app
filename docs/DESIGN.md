@@ -37,17 +37,20 @@ pointing at the variable instead of copying its value at build time.
 | `quiet` | `#e7dad1` | `#3a332f` | inert fills: rest days, tracks, sets still to do |
 | `panel` / `on-panel` | `#3d3e40` / white | `#f2e9e3` / `#1f1d1b` | the one featured panel per screen — dark on paper, paper on dark |
 | `edge` / `line` / `hairline` | `#e7dad1` / `#efe6df` / `#d9c8bc` | | dividers and dashed outlines — cards have no border |
-| `ink` / `body` / `mid` / `faint` | `#1f1d1b` / `#4a423c` / `#6b6058` / `#75685f` | | title, prose, secondary, tertiary |
+| `ink` / `body` / `mid` / `faint` | `#1f1d1b` / `#4a423c` / `#685d55` / `#75685f` | | title, prose, secondary, tertiary |
 | `ghost` | `#b9a597` | `#6e625a` | decoration only, never information |
-| `strength` / `on-strength` | `#c25e33` / white | same | the clay **fill**: actions, today, done sets |
-| `clay` | `#b4522b` | `#e8936b` | clay as **ink**: eyebrows, active labels, records |
+| `strength` / `on-strength` | `#ba5830` / white | same | the clay **fill**: actions, today, done sets |
+| `clay` | `#a94b26` | `#e8936b` | clay as **ink**: eyebrows, active labels, records |
 | `clay-soft` / `clay-edge` / `clay-dim` | `#fbefe8` / `#efc3ae` / `#92411f` | | today's row, partial cells, frozen-weight ink |
 | `run` / `run-soft` / `run-mist` | `#3f6e86` / `#e3ecf0` / `#a9c3cf` | | **carrera** — slate; Z2 / tiles / Z1 |
-| `ok` / `ok-soft` | `#4e7a52` / `#e7efe4` | | done |
+| `ok` / `ok-soft` | `#48734c` / `#e7efe4` | | done |
 | `warn` / `warn-soft` / `warn-dot` | `#92411f` / `#fdf0dc` / `#e88c22` | | partial, engine hold |
 | `fail` / `fail-soft` | `#b23a2b` / `#f8e3df` | | skipped, below range, RM cut |
 | `panel-soft` / `panel-well` / `panel-line` | white 70 % / 8 % / 10 % | `#4a423c` / `#e7dad1` / ink 8 % | secondary text, chips and dividers **on** the panel |
-| `clay-panel` / `warn-panel` / `fail-panel` / `ok-panel` | `#e39b78` / `#f8c07a` / `#f0a08f` / `#8dbf8f` | `#b4522b` / `#92411f` / `#b23a2b` / `#4e7a52` | eyebrows and figures **on** the panel |
+| `clay-panel` / `warn-panel` / `fail-panel` / `ok-panel` | `#e39b78` / `#f8c07a` / `#f0a08f` / `#8dbf8f` | `#a94b26` / `#92411f` / `#b23a2b` / `#48734c` | eyebrows and figures **on** the panel |
+
+Text and its fill hold 4.5:1 in both themes — check a token change against
+every fill it sits on (`mid` on `quiet` is the tightest).
 
 Accents by session group live in `src/components/day-accents.ts` — always use
 `accentFor(group)`; the glyph for a kind of day is `DayIcon`.
@@ -89,15 +92,22 @@ Put `num` on anything numeric — tabular figures. Nothing smaller than 11px.
   padded `rounded-lg` hit area. Lists of days and exercises lead with a 36px
   icon tile or a numbered badge.
 - **Steppers**: one `bg-soft` pill, − / + icons either side of the figure.
+- **Segmented**: a `quiet` track with a white thumb, for switching views of one
+  screen; `Chip` picks a value. Both in the kit.
+- **Touch**: anything tapped is at least 40px, 44px where it repeats (RPE,
+  toggles — the hit area may outgrow the drawing). Press dims to 60 %.
 - **Action**: pinned at the bottom, `px-4`, 56px (64px in the runner), clay with
   `shadow-cta`; a white secondary ("Hoy no entreno", "Otras", "Saltar") sits
   beside it. In the runner − / + flank it: one tap of "Hecho" never logs the
   top of a range by itself — it starts from the same set the last time,
-  capped under the top, or from the bottom of the range.
+  capped under the top, or from the bottom of the range. The rest clock sits
+  right under the sets: a banner or the RIR question never pushes it off.
 - **Tab bar**: floating, `inset-x-4 bottom-4`, 68px, icon in a 46×30 pill that
-  fills clay when active. Hidden in the runner.
+  fills clay when active. Hidden in the runner. Scrollers run under it with
+  `under-tabs`; the strip below it is paper, so nothing shows through. The
+  desktop column stops at `max-w-3xl`.
 - **Sheet**: the runner's "Otras" and session list rise from the bottom over a
-  scrim; tapping the scrim closes them.
+  scrim; tapping the scrim or Escape closes them.
 - **Language**: Spanish, sentence case, decimal comma (`formatWeight`).
 
 ## Copy voice
