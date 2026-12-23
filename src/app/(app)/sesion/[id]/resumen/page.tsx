@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -72,11 +73,11 @@ const STATUS_TONE: Record<SessionStatus, string> = {
    slot for. */
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3.5">
-      <div className="num text-[26px] leading-none font-bold tracking-[-0.02em]">
+    <div className="rounded-xl bg-surface px-4 py-3.5 shadow-raised">
+      <div className="num text-[26px] leading-none font-extrabold tracking-[-0.02em]">
         {children}
       </div>
-      <div className="font-display mt-1.5 text-[11px] leading-none font-semibold tracking-[0.06em] text-faint uppercase">
+      <div className="mt-1.5 text-[12px] leading-[1.3] font-semibold text-mid">
         {label}
       </div>
     </div>
@@ -88,12 +89,12 @@ function SetPill({ value, missed }: { value: string | null; missed: boolean }) {
   return (
     <div
       className={cn(
-        "num flex h-12 w-12 items-center justify-center rounded-lg border-[1.5px] text-[18px] leading-none font-bold",
+        "num flex h-12 min-w-12 items-center justify-center rounded-lg px-2 text-[18px] leading-none font-extrabold",
         value == null
-          ? "border-edge bg-surface text-faint opacity-55"
+          ? "bg-quiet text-mid"
           : missed
-            ? "border-fail bg-fail/10 text-fail"
-            : "border-clay-edge bg-clay-soft text-clay",
+            ? "bg-fail-soft text-fail"
+            : "bg-strength text-on-strength",
       )}
     >
       {value ?? "—"}
@@ -140,7 +141,7 @@ export default async function ResumenPage({
   const engineEvents = events ?? [];
 
   const slot = ctx.slots.find((s) => s.id === session.slot_id) ?? null;
-  const title = slot?.label || session.title || "Sesión";
+  const title = session.title || slot?.title || "Sesión";
   const group = groupOf(session.session_type);
 
   const duration = formatMinutes(session.duration_seconds);
@@ -373,16 +374,16 @@ export default async function ResumenPage({
             <div className="min-w-0 flex-1">
               <div
                 className={cn(
-                  "truncate text-[13.5px] leading-[1.2] font-semibold",
-                  s.doneSets === 0 && "text-ghost",
+                  "truncate text-[14px] leading-[1.25] font-bold",
+                  s.doneSets === 0 && "text-faint",
                 )}
               >
                 {s.name}
               </div>
               <div
                 className={cn(
-                  "mt-1 truncate text-[11px] leading-[1.35]",
-                  s.doneSets === 0 ? "text-ghost" : "text-mid",
+                  "mt-0.5 truncate text-[12.5px] leading-[1.35] font-medium",
+                  s.doneSets === 0 ? "text-faint" : "text-mid",
                 )}
               >
                 {s.doneSets === 0 ? (
@@ -397,15 +398,15 @@ export default async function ResumenPage({
             <div className="flex-none text-right">
               <div
                 className={cn(
-                  "num text-[12.5px] leading-none font-semibold",
-                  s.doneSets === 0 && "text-ghost",
+                  "num text-[14px] leading-none font-bold",
+                  s.doneSets === 0 && "text-faint",
                 )}
               >
                 {s.weightLabel}
               </div>
               <div
                 className={cn(
-                  "font-display mt-1 text-[11px] leading-none font-semibold tracking-[0.08em]",
+                  "mt-1.5 text-[12px] leading-none font-semibold",
                   s.missedSets > 0 ? "text-fail" : "text-mid",
                 )}
               >
@@ -413,7 +414,7 @@ export default async function ResumenPage({
                   {s.doneSets}
                   {s.plannedSets == null ? "" : `/${s.plannedSets}`}
                 </span>{" "}
-                SERIES
+                series
               </div>
             </div>
           </div>
@@ -432,16 +433,16 @@ export default async function ResumenPage({
         <div className="px-5 pt-3">
           <div
             className={cn(
-              "font-display text-[11px] leading-none font-semibold tracking-[0.14em] uppercase",
+              "text-[11px] leading-none font-bold tracking-[0.13em] uppercase",
               STATUS_TONE[session.status],
             )}
           >
             {clean ? "Sesión limpia" : STATUS_EYEBROW[session.status]}
           </div>
-          <h1 className="font-display mt-2 text-[27px] leading-[1.1] font-bold">
+          <h1 className="mt-2 text-[28px] leading-[1.15] font-extrabold tracking-[-0.02em] text-pretty">
             {verdict}
           </h1>
-          <p className="mt-1.5 text-[13.5px] leading-[1.45] text-mid">
+          <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
             <span className="num">{logs.length}</span>
             {plannedSets > 0 ? (
               <>
@@ -452,7 +453,7 @@ export default async function ResumenPage({
             series · {engineLine}
           </p>
 
-          <div className="mt-4 grid grid-cols-2 gap-1.5">
+          <div className="mt-4 grid grid-cols-2 gap-2">
             <Kpi label="Series">
               <span className="text-clay">{logs.length}</span>
               {plannedSets > 0 ? (
@@ -489,10 +490,10 @@ export default async function ResumenPage({
               {basics.map((b, i) => (
                 <div key={b.ex.id} className={i > 0 ? "mt-4" : undefined}>
                   <div className="flex items-baseline gap-3">
-                    <span className="min-w-0 flex-1 text-[15px] leading-[1.25] font-semibold">
+                    <span className="min-w-0 flex-1 text-[15px] leading-[1.25] font-bold">
                       {b.summary.name}
                     </span>
-                    <span className="num flex-none text-[14px] leading-none font-semibold">
+                    <span className="num flex-none text-[15px] leading-none font-bold">
                       {b.summary.weightLabel}
                     </span>
                   </div>
@@ -506,17 +507,17 @@ export default async function ResumenPage({
               ))}
 
               {accessoryList ? (
-                <details className="group mt-1">
-                  {/* The mock hangs this off the end of the pill row; it gets
-                      its own line here so the tap target clears 44px. */}
-                  <summary className="flex min-h-11 list-none cursor-pointer items-center justify-end gap-1.5 text-[11.5px] leading-none text-faint [&::-webkit-details-marker]:hidden">
-                    accesorios
-                    <span
-                      aria-hidden
-                      className="transition-transform group-open:rotate-90"
-                    >
-                      ›
+                <details className="group mt-4 -mb-2">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 border-t border-line text-[14px] leading-none font-bold [&::-webkit-details-marker]:hidden">
+                    <span className="flex-1">Accesorios</span>
+                    <span className="num text-[12.5px] font-semibold text-mid">
+                      {accessories.length}
                     </span>
+                    <ChevronDown
+                      aria-hidden
+                      size={18}
+                      className="flex-none text-faint transition-transform group-open:rotate-180"
+                    />
                   </summary>
                   {accessoryList}
                 </details>
@@ -526,7 +527,7 @@ export default async function ResumenPage({
         ) : accessoryList ? (
           <div className="mt-3.5 px-5">
             <Card className="px-4 py-4">
-              <div className="font-display text-[11px] leading-none font-semibold tracking-[0.14em] text-mid uppercase">
+              <div className="text-[11px] leading-none font-bold tracking-[0.13em] text-mid uppercase">
                 Registrado
               </div>
               {accessoryList}
@@ -555,10 +556,10 @@ export default async function ResumenPage({
               {missed.map((m) => (
                 <Row key={m.id} className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13.5px] leading-[1.2] font-semibold">
+                    <div className="truncate text-[14px] leading-[1.25] font-bold">
                       {m.name}
                     </div>
-                    <div className="mt-1 truncate text-[11px] leading-[1.35] text-mid">
+                    <div className="mt-0.5 truncate text-[12.5px] leading-[1.35] font-medium text-mid">
                       serie <span className="num">{m.setNumber}</span>
                       {m.weightLabel ? (
                         <>
@@ -570,11 +571,11 @@ export default async function ResumenPage({
                     </div>
                   </div>
                   <div className="flex-none text-right">
-                    <div className="text-[12.5px] leading-none font-semibold text-fail">
+                    <div className="text-[14px] leading-none font-bold text-fail">
                       <span className="num">{m.reps ?? "—"}</span> reps
                     </div>
-                    <div className="font-display mt-1 text-[11px] leading-none font-semibold tracking-[0.08em] text-mid">
-                      MÍN. <span className="num">{m.repMin ?? "—"}</span>
+                    <div className="mt-1.5 text-[12px] leading-none font-semibold text-mid">
+                      mínimo <span className="num">{m.repMin ?? "—"}</span>
                     </div>
                   </div>
                 </Row>
@@ -590,7 +591,7 @@ export default async function ResumenPage({
         {retests.map((r) => (
           <div key={r.lift.id} className="mt-3.5 px-5">
             <Card className="px-4 py-4">
-              <div className="font-display text-[11px] leading-none font-semibold tracking-[0.14em] text-clay uppercase">
+              <div className="text-[11px] leading-none font-bold tracking-[0.13em] text-clay uppercase">
                 Re-test de RM · {r.lift.name}
               </div>
               {r.taken ? (
@@ -641,7 +642,7 @@ export default async function ResumenPage({
         <div className="mt-3.5 px-5">
           <Card className="px-4 py-4">
             <div className="flex items-baseline gap-2">
-              <span className="font-display text-[11px] leading-none font-semibold tracking-[0.14em] text-clay uppercase">
+              <span className="text-[11px] leading-none font-bold tracking-[0.13em] text-clay uppercase">
                 Qué cambia
               </span>
               {reverted.length > 0 ? (
@@ -672,7 +673,7 @@ export default async function ResumenPage({
                   >
                     {event.detail}
                     {event.reverted_at ? (
-                      <span className="mt-1.5 block text-[11px] leading-none font-semibold tracking-[0.1em] text-faint uppercase">
+                      <span className="mt-1.5 block text-[12px] leading-none font-semibold text-faint">
                         Deshecho — el motor volvió atrás
                       </span>
                     ) : null}
@@ -750,25 +751,23 @@ export default async function ResumenPage({
             re-grades the session. */}
         <Link
           href={`/sesion/${session.id}?corregir=1`}
-          className="mt-3.5 flex items-center gap-2.5 px-6 py-1"
+          className="mt-2 flex min-h-11 flex-none items-center gap-2.5 px-6"
         >
-          <span className="flex-1 text-[13px] leading-[1.4] text-mid">
+          <span className="flex-1 text-[13px] leading-[1.4] font-medium text-mid">
             Corregir la sesión · series, pesos, reps
           </span>
-          <span aria-hidden className="text-[13px] leading-none text-faint">
-            ›
-          </span>
+          <ChevronRight aria-hidden size={16} className="flex-none text-faint" />
         </Link>
 
         <div className="min-h-5 flex-1" />
       </div>
 
       {/* Nothing here competes with the numbers: the kit's bar has no
-          outline tone, so the neutral skin is overridden on the anchor. */}
+          white tone, so the neutral skin is overridden on the anchor. */}
       <LinkBar
         href="/"
         tone="ink"
-        className="[&>a]:border-[1.5px] [&>a]:border-edge [&>a]:bg-surface [&>a]:text-ink"
+        className="[&>a]:bg-surface [&>a]:text-ink [&>a]:shadow-raised"
       >
         Volver a hoy
       </LinkBar>

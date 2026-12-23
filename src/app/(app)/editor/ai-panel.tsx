@@ -351,7 +351,7 @@ export function AiPanel({
               type="button"
               disabled={!hasApiKey || pending}
               onClick={() => ask(s)}
-              className="rounded-full bg-soft px-3 py-2 text-left text-[12px] leading-[1.3] font-semibold disabled:opacity-40"
+              className="min-h-10 rounded-full bg-soft px-3.5 text-left text-[12.5px] leading-[1.3] font-semibold disabled:opacity-40"
             >
               {s.length > 34 ? `${s.slice(0, 33)}…` : s}
             </button>

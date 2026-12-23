@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
-import { cn } from "@/lib/cn";
+import { Segmented } from "@/components/ui/kit";
 import { THEME_COLOR, THEME_KEY, type ThemePref } from "@/lib/theme";
 
 const OPTIONS: Array<{ value: ThemePref; label: string }> = [
@@ -48,9 +48,9 @@ function apply(pref: ThemePref) {
   }
 }
 
-/** Three chips. The theme itself was already stamped before first paint. */
+/** The theme itself was already stamped before first paint. */
 export function ThemeToggle() {
-  const pref = useSyncExternalStore(subscribe, readPref, () => "system");
+  const pref = useSyncExternalStore<ThemePref>(subscribe, readPref, () => "system");
 
   // "Sistema" keeps meaning the system after the first paint too.
   useEffect(() => {
@@ -68,24 +68,5 @@ export function ThemeToggle() {
     for (const notify of listeners) notify();
   }
 
-  return (
-    <div className="flex gap-1 rounded-full bg-soft p-1">
-      {OPTIONS.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={o.value === pref}
-          onClick={() => choose(o.value)}
-          className={cn(
-            "h-9 flex-1 rounded-full text-[13.5px] leading-none font-bold",
-            o.value === pref
-              ? "bg-surface text-ink shadow-raised"
-              : "text-mid",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmented value={pref} options={OPTIONS} onChange={choose} />;
 }

@@ -17,7 +17,7 @@ export default async function AppLayout({
   const { program } = athlete.ctx;
   const season =
     program.starts_on && program.ends_on
-      ? formatSeasonRange(program.starts_on, program.ends_on).toUpperCase()
+      ? formatSeasonRange(program.starts_on, program.ends_on)
       : undefined;
 
   return (

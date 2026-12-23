@@ -173,8 +173,8 @@ export default async function PlanPage() {
   }));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex-none px-5 pt-6">
+    <div className="no-scrollbar under-tabs min-h-0 flex-1 overflow-auto">
+      <header className="px-5 pt-6">
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1 truncate text-[11px] leading-none font-bold tracking-[0.13em] text-clay uppercase">
             {formatSeasonRange(startsOn, endsOn)}
@@ -197,7 +197,6 @@ export default async function PlanPage() {
         ) : null}
       </header>
 
-      <div className="no-scrollbar flex-1 overflow-auto pb-6">
         {/* The season as a line: where you have been, where you are, what
             is left, and the race at the end of it. */}
         <div className="mx-5 mt-4.5 rounded-2xl bg-surface px-4 py-1.5 shadow-card">
@@ -349,7 +348,6 @@ export default async function PlanPage() {
             />
           </Fold>
         ) : null}
-      </div>
     </div>
   );
 }

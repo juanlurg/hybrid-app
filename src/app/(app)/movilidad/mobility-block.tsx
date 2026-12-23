@@ -1,15 +1,16 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useMemo, useRef, useState, useTransition } from "react";
 
 import {
   ActionBar,
   Callout,
   Card,
-  Chip,
   Footnote,
   RowStack,
   SectionLabel,
+  Segmented,
   TopBar,
 } from "@/components/ui/kit";
 import { TONE } from "@/components/day-accents";
@@ -48,10 +49,10 @@ function holdPhases(item: MobilityItem): Array<{ label: string; seconds: number 
   ];
 }
 
-/* The mode chips ride inside the top bar, so they run a size below the kit's
-   default and the inactive one recedes into the surface. */
-const modeChip = "px-3 py-2.5 text-[11px] font-bold uppercase";
-const inactiveChip = "bg-surface font-semibold text-mid";
+const MODES: Array<{ value: Mode; label: string }> = [
+  { value: "guided", label: "Guiada" },
+  { value: "list", label: "Lista" },
+];
 
 export function MobilityBlock({
   items,
@@ -144,7 +145,7 @@ export function MobilityBlock({
   }
 
   const completeNote = (
-    <Callout eyebrow="Bloque completo" eyebrowTone="text-ok-bright">
+    <Callout eyebrow="Bloque completo" eyebrowTone="text-ok-panel">
       Los <span className="num">{items.length}</span> ejercicios quedan
       registrados el <span className="num">{dateLabel}</span>. Glúteo, psoas y
       tobillo: lo que protege la rodilla en la tirada larga.
@@ -163,27 +164,14 @@ export function MobilityBlock({
         title="Movilidad"
         href="/"
         right={
-          <span className="flex gap-1">
-            <Chip
-              active={mode === "guided"}
-              aria-pressed={mode === "guided"}
-              onClick={() => setMode("guided")}
-              className={cn(modeChip, mode !== "guided" && inactiveChip)}
-            >
-              Guiada
-            </Chip>
-            <Chip
-              active={mode === "list"}
-              aria-pressed={mode === "list"}
-              onClick={() => {
-                stop();
-                setMode("list");
-              }}
-              className={cn(modeChip, mode !== "list" && inactiveChip)}
-            >
-              Lista
-            </Chip>
-          </span>
+          <Segmented
+            value={mode}
+            options={MODES}
+            onChange={(next) => {
+              if (next === "list") stop();
+              setMode(next);
+            }}
+          />
         }
       />
 
@@ -219,15 +207,15 @@ export function MobilityBlock({
                 <section className="px-5 pt-5">
                   <Card>
                     <div className="flex items-baseline gap-3">
-                      <span className="font-display min-w-0 flex-1 truncate text-[11px] leading-none font-semibold tracking-[0.14em] text-mid uppercase">
+                      <span className="min-w-0 flex-1 truncate text-[11px] leading-none font-bold tracking-[0.13em] text-clay uppercase">
                         {current.groupName}
                       </span>
-                      <span className="num flex-none text-[11px] leading-none text-faint">
-                        {currentIndex + 1}/{items.length}
+                      <span className="num flex-none text-[13px] leading-none font-semibold text-mid">
+                        {currentIndex + 1} de {items.length}
                       </span>
                     </div>
 
-                    <h1 className="font-display mt-2.5 text-[23px] leading-[1.2] font-bold">
+                    <h1 className="mt-2 text-[24px] leading-[1.2] font-extrabold tracking-[-0.02em]">
                       {current.name}
                     </h1>
 
@@ -237,42 +225,42 @@ export function MobilityBlock({
                         assumes, and the unit is capped narrow so it stacks
                         beside the figure instead of running to the card edge. */}
                     <div className="mt-3.5 flex items-baseline gap-2.5">
-                      <span className="num flex-none text-[58px] leading-[0.95] font-bold tracking-[-0.02em] text-clay min-[390px]:text-[76px]">
+                      <span className="num flex-none text-[58px] leading-[0.95] font-extrabold tracking-[-0.04em] text-clay min-[390px]:text-[76px]">
                         {rest ? rest.left : current.dose}
                       </span>
                       {rest ? (
-                        <span className="font-display max-w-[104px] min-w-0 flex-1 text-[15px] leading-[1.3] font-semibold text-mid uppercase">
+                        <span className="max-w-[104px] min-w-0 flex-1 text-[16px] leading-[1.25] font-bold text-mid">
                           {phases[phase]?.label}
                         </span>
                       ) : current.doseUnit ? (
-                        <span className="font-display max-w-[104px] min-w-0 flex-1 text-[15px] leading-[1.3] font-semibold text-mid uppercase">
+                        <span className="max-w-[104px] min-w-0 flex-1 text-[16px] leading-[1.25] font-bold text-mid">
                           {current.doseUnit}
                         </span>
                       ) : null}
                     </div>
 
                     {current.note ? (
-                      <p className="mt-4 border-t border-edge pt-3 text-[12.5px] leading-[1.55] text-mid">
+                      <p className="mt-4 border-t border-line pt-3.5 text-[13px] leading-[1.5] font-medium text-mid">
                         {current.note}
                       </p>
                     ) : null}
                   </Card>
 
                   <div className="mt-4 flex items-center gap-2.5 px-1">
-                    <span className="font-display flex-none text-[11px] leading-none font-semibold tracking-[0.12em] text-faint uppercase">
+                    <span className="flex-none text-[12px] leading-none font-semibold text-mid">
                       {next ? "Siguiente" : "Último"}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[14px] leading-[1.2] font-medium">
+                    <span className="min-w-0 flex-1 truncate text-[14px] leading-[1.2] font-bold">
                       {next ? next.name : "del bloque"}
                     </span>
                     {next ? (
-                      <span className="num flex-none text-[13px] leading-none text-mid">
+                      <span className="num flex-none text-[13px] leading-none font-semibold text-mid">
                         {next.dose}
                       </span>
                     ) : null}
                   </div>
 
-                  <p className="mt-4 px-1 text-[12px] leading-[1.55] text-mid">
+                  <p className="mt-4 px-1 text-[12.5px] leading-[1.5] font-medium text-mid">
                     {current.groupName === items[0].groupName
                       ? `${current.groupName} va primero: si hoy solo hay 5 minutos, haz este grupo antes de la barra.`
                       : "Lo que marques queda guardado aunque no termines el bloque."}
@@ -318,7 +306,7 @@ export function MobilityBlock({
           ) : null}
         </>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto pb-5">
+        <div className="no-scrollbar under-tabs min-h-0 flex-1 overflow-auto">
           <SectionLabel
             right={
               <span className="num">
@@ -341,38 +329,34 @@ export function MobilityBlock({
                   role="checkbox"
                   aria-checked={checked}
                   onClick={() => toggle(item.slug)}
-                  className="flex w-full items-center gap-3 rounded-lg border border-line bg-surface px-3.5 py-3 text-left"
+                  className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left"
                 >
                   <span
                     aria-hidden
                     className={cn(
-                      "flex h-[22px] w-[22px] flex-none items-center justify-center rounded-sm border",
+                      "flex h-7 w-7 flex-none items-center justify-center rounded-full",
                       checked
-                        ? "border-transparent bg-strength text-on-strength"
-                        : "border-hairline bg-transparent",
+                        ? "bg-strength text-on-strength"
+                        : "shadow-[inset_0_0_0_2px_var(--hairline)]",
                     )}
                   >
-                    {checked ? (
-                      <span className="text-[12px] leading-none font-bold">
-                        ✓
-                      </span>
-                    ) : null}
+                    {checked ? <Check size={16} strokeWidth={3} /> : null}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span
                       className={cn(
-                        "block truncate text-[14.5px] leading-[1.25] font-medium",
+                        "block truncate text-[15px] leading-[1.25] font-bold",
                         checked && "text-mid",
                       )}
                     >
                       {item.name}
                     </span>
-                    <span className="mt-0.5 block truncate text-[11.5px] leading-[1.35] text-faint">
+                    <span className="mt-0.5 block truncate text-[12.5px] leading-[1.35] font-medium text-mid">
                       {item.groupName}
                     </span>
                   </span>
                   <span className="flex-none text-right">
-                    <span className="num block text-[14px] leading-none font-semibold">
+                    <span className="num block text-[15px] leading-none font-bold">
                       {item.dose}
                     </span>
                     <span className="mt-1 block text-[11px] leading-none text-mid">

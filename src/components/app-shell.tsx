@@ -59,8 +59,8 @@ function isActive(pathname: string, item: (typeof PRIMARY)[number]) {
 
 /**
  * Phone: content scrolls, tab bar pinned to the bottom.
- * Desktop: a fixed rail on the left and the same screens beside it —
- * a planning surface, not a stretched phone.
+ * Desktop: a fixed rail on the left and the same screens beside it, in a
+ * column narrow enough that a row's name and its figure read as one line.
  */
 export function AppShell({
   children,
@@ -143,45 +143,50 @@ export function AppShell({
             inRunner ? "pb-0" : "pb-[calc(92px+var(--safe-bottom))]",
           )}
         >
-          <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col md:max-w-none">
+          <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
             {children}
           </div>
         </main>
 
         {/* A floating bar: the whole column of each tab is the target the
-            athlete hits mid-workout, not just the icon. */}
+            athlete hits mid-workout, not just the icon. Content slides under
+            it and ends there: the strip of paper hides what would otherwise
+            peek out below. */}
         {inRunner ? null : (
-          <nav className="fixed inset-x-4 bottom-[calc(16px+var(--safe-bottom))] z-30 flex h-[68px] items-center rounded-3xl bg-chrome px-1.5 shadow-float md:hidden">
-            {PRIMARY.map((item) => {
-              const active = isActive(pathname, item);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className="flex h-full flex-1 flex-col items-center justify-center gap-1"
-                >
-                  <span
-                    className={cn(
-                      "flex h-[30px] w-[46px] items-center justify-center rounded-full",
-                      active ? "bg-strength text-on-strength" : "text-ink",
-                    )}
+          <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(16px+var(--safe-bottom))] md:hidden">
+            <div aria-hidden className="absolute inset-x-0 top-[34px] bottom-0 bg-bg" />
+            <nav className="relative flex h-[68px] items-center rounded-3xl bg-chrome px-1.5 shadow-float">
+              {PRIMARY.map((item) => {
+                const active = isActive(pathname, item);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className="flex h-full flex-1 flex-col items-center justify-center gap-1"
                   >
-                    <Icon aria-hidden size={active ? 18 : 20} strokeWidth={2} />
-                  </span>
-                  <span
-                    className={cn(
-                      "text-[11px] leading-none",
-                      active ? "font-bold text-clay" : "font-semibold text-mid",
-                    )}
-                  >
-                    {item.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </nav>
+                    <span
+                      className={cn(
+                        "flex h-[30px] w-[46px] items-center justify-center rounded-full",
+                        active ? "bg-strength text-on-strength" : "text-ink",
+                      )}
+                    >
+                      <Icon aria-hidden size={active ? 18 : 20} strokeWidth={2} />
+                    </span>
+                    <span
+                      className={cn(
+                        "text-[11px] leading-none",
+                        active ? "font-bold text-clay" : "font-semibold text-mid",
+                      )}
+                    >
+                      {item.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
         )}
       </div>
     </div>

@@ -180,8 +180,8 @@ export default async function EditorPage({
       slots={slots.map((s) => ({
         id: s.id,
         key: s.key,
-        label: s.label,
-        title: s.title,
+        // Mobility and rest are both titled "Descanso"; the picker tells them apart.
+        title: s.session_type === "mobility" ? "Movilidad" : s.title,
         group: groupOf(s.session_type) as SessionGroup,
       }))}
       exercises={ctx.exercises

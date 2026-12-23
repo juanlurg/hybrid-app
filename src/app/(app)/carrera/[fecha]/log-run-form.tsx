@@ -241,8 +241,8 @@ export function LogRunForm({
         </div>
 
         {registered ? null : (
-          <div className="mt-3 flex items-center gap-1">
-            <span className="w-9 flex-none text-[12px] leading-none font-bold text-mid">
+          <div className="mt-3.5 grid grid-cols-5 gap-1.5">
+            <span className="col-span-5 text-[12px] leading-none font-semibold text-mid">
               RPE
             </span>
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
@@ -251,7 +251,7 @@ export function LogRunForm({
                 type="button"
                 onClick={() => setRpe((v) => (v === n ? null : n))}
                 className={cn(
-                  "num flex h-10 min-w-0 flex-1 items-center justify-center rounded-[10px] text-[13px] leading-none font-bold",
+                  "num flex h-11 items-center justify-center rounded-md text-[15px] leading-none font-bold",
                   rpe === n ? "bg-run text-on-run" : "bg-soft text-ink",
                 )}
               >
@@ -276,7 +276,7 @@ export function LogRunForm({
       ) : null}
 
       {registered ? (
-        <div className="sticky bottom-0 flex-none bg-bg px-4 pt-3.5 pb-3">
+        <div className="sticky bottom-0 mt-auto flex-none bg-bg px-4 pt-3.5 pb-3">
           <div className="flex h-14 items-center gap-3 rounded-xl bg-ok-soft px-4">
             <span className="flex flex-none items-center gap-1.5 text-[15px] leading-none font-bold text-ok">
               <Check aria-hidden size={18} strokeWidth={2.5} />
@@ -302,7 +302,7 @@ export function LogRunForm({
           </div>
         </div>
       ) : (
-        <div className="sticky bottom-0 flex flex-none gap-2.5 bg-bg px-4 pt-3.5 pb-3">
+        <div className="sticky bottom-0 mt-auto flex flex-none gap-2.5 bg-bg px-4 pt-3.5 pb-3">
           {editing ? null : skip}
           <button
             type="button"

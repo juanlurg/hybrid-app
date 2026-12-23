@@ -158,7 +158,7 @@ export default async function SessionPage({
         sessionType: session.session_type,
         title: session.title,
       }}
-      label={day.label}
+      label={day.title}
       exercises={day.exercises}
       initialLogs={(logs ?? []).map((l) => ({
         programExerciseId: l.program_exercise_id,

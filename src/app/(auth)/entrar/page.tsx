@@ -14,10 +14,10 @@ function SignInForm() {
 
   return (
     <div>
-      <h1 className="font-display text-[32px] leading-[1] font-bold tracking-[-0.02em]">
+      <h1 className="text-[34px] leading-[1.1] font-extrabold tracking-[-0.02em]">
         Entrar
       </h1>
-      <p className="mt-3 text-[12.5px] leading-[1.5] text-mid">
+      <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
         El motor calcula el peso de cada sesión. Tú solo levantas.
       </p>
 
@@ -41,11 +41,11 @@ function SignInForm() {
         <SubmitBar pendingLabel="Entrando…">Entrar</SubmitBar>
       </form>
 
-      <div className="mt-6 flex items-baseline justify-between text-[12px]">
-        <Link href="/registro" className="font-semibold underline">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4">
+        <Link href="/registro" className="inline-flex min-h-11 items-center text-[14px] font-bold text-clay">
           Crear cuenta
         </Link>
-        <Link href="/recuperar" className="text-mid underline">
+        <Link href="/recuperar" className="inline-flex min-h-11 items-center text-[14px] font-semibold text-mid">
           He olvidado la contraseña
         </Link>
       </div>

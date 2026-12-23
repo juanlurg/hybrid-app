@@ -217,38 +217,15 @@ export function fitFontSize(text: string, maxPx: number, reservePx: number) {
 }
 
 /** The lit number. There is one of these per screen, and only one. */
-export function HeroNumber({
-  value,
-  unit,
-  lines,
-  size = "lg",
-}: {
-  value: ReactNode;
-  unit: string;
-  /** A quiet caption beside the number — never data the set depends on. */
-  lines?: ReactNode;
-  size?: "lg" | "md";
-}) {
+export function HeroNumber({ value, unit }: { value: ReactNode; unit: string }) {
   return (
     <div className="mt-2 flex items-baseline gap-2.5">
-      <span
-        className={cn(
-          "num font-extrabold tracking-[-0.04em] text-clay",
-          size === "lg"
-            ? "text-[88px] leading-[0.9] sm:text-[104px]"
-            : "text-[62px] leading-[0.95]",
-        )}
-      >
+      <span className="num text-[62px] leading-[0.95] font-extrabold tracking-[-0.04em] text-clay">
         {value}
       </span>
       <span className="text-[20px] leading-none font-bold text-mid">
         {unit}
       </span>
-      {lines ? (
-        <span className="ml-auto text-right text-[12.5px] leading-[1.5] font-medium text-mid">
-          {lines}
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -344,9 +321,12 @@ export function SessionRow({
   onClick,
   href,
   icon,
+  expanded,
   className,
 }: {
   accent: string;
+  /** For a row that opens in place. */
+  expanded?: boolean;
   /** Replaces the spine with a tinted tile holding this icon. */
   icon?: ReactNode;
   title: ReactNode;
@@ -450,7 +430,12 @@ export function SessionRow({
   }
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={cn(classes, "w-full")}>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={onClick}
+        className={cn(classes, "w-full")}
+      >
         {body}
       </button>
     );
@@ -470,7 +455,7 @@ export function Chip({
     <button
       type="button"
       className={cn(
-        "rounded-full px-3.5 py-2.5 text-[13px] leading-none font-bold",
+        "flex h-10 flex-none items-center rounded-full px-3.5 text-[13px] leading-none font-bold whitespace-nowrap",
         active
           ? "bg-strength text-on-strength"
           : "bg-soft text-ink",
@@ -511,14 +496,14 @@ export function Segmented<T extends string>({
   className,
 }: {
   value: T;
-  options: Array<{ value: T; label: string }>;
+  options: ReadonlyArray<{ value: T; label: string }>;
   onChange: (value: T) => void;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        "flex gap-1 rounded-full bg-soft p-1",
+        "flex gap-1 rounded-full bg-quiet p-1",
         className,
       )}
     >
@@ -526,12 +511,11 @@ export function Segmented<T extends string>({
         <button
           key={o.value}
           type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "flex-1 rounded-full px-1 py-2.5 text-[13px] leading-none font-bold",
-            value === o.value
-              ? "bg-strength text-on-strength"
-              : "bg-transparent text-mid",
+            "h-9 min-w-0 flex-auto truncate rounded-full px-2 text-[13px] leading-none font-bold",
+            value === o.value ? "bg-surface text-ink shadow-raised" : "text-mid",
           )}
         >
           {o.label}
@@ -554,7 +538,7 @@ export function Stepper({
   label?: string;
   compact?: boolean;
 }) {
-  const button = "flex h-10 w-9 items-center justify-center text-body";
+  const button = "flex h-10 w-10 items-center justify-center text-body";
   return (
     <div className="flex h-10 flex-none items-center rounded-full bg-soft">
       <button
@@ -602,7 +586,8 @@ export function Toggle({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cn(
-        "flex h-[30px] w-[50px] flex-none items-center rounded-full p-[3px] transition-colors",
+        // The pill is 30px tall; the target around it is 44.
+        "relative flex h-[30px] w-[50px] flex-none items-center rounded-full p-[3px] transition-colors after:absolute after:inset-x-0 after:-inset-y-[7px]",
         checked ? "bg-strength" : "bg-hairline",
       )}
     >

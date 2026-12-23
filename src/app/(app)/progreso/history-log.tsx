@@ -1,14 +1,18 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { DayIcon } from "@/components/day-icon";
 import { Chip, Row, RowStack, SessionRow } from "@/components/ui/kit";
-import type { SessionGroup, SessionStatus } from "@/lib/domain/plan";
+import { cn } from "@/lib/cn";
+import type { SessionGroup, SessionStatus, SessionType } from "@/lib/domain/plan";
 
 export interface HistoryEntry {
   id: string;
   group: SessionGroup;
+  type: SessionType;
   accent: string;
   title: string;
   status: SessionStatus;
@@ -54,7 +58,7 @@ export function HistoryLog({ entries }: { entries: HistoryEntry[] }) {
     return (
       <RowStack className="mt-2.5">
         <Row>
-          <p className="text-[12px] leading-[1.55] text-faint">
+          <p className="text-[13px] leading-[1.55] font-medium text-mid">
             Todavía no hay ninguna sesión registrada. En cuanto cierres la
             primera aparece aquí, con sus series y su tonelaje.
           </p>
@@ -72,6 +76,7 @@ export function HistoryLog({ entries }: { entries: HistoryEntry[] }) {
             active={filter === f.value}
             aria-pressed={filter === f.value}
             onClick={() => setFilter(f.value)}
+            className={filter === f.value ? undefined : "bg-surface"}
           >
             {f.label}
           </Chip>
@@ -81,7 +86,7 @@ export function HistoryLog({ entries }: { entries: HistoryEntry[] }) {
       <RowStack>
         {visible.length === 0 ? (
           <Row>
-            <p className="text-[12px] leading-[1.55] text-faint">
+            <p className="text-[13px] leading-[1.55] font-medium text-mid">
               Ninguna sesión de las registradas entra en este filtro.
             </p>
           </Row>
@@ -92,6 +97,8 @@ export function HistoryLog({ entries }: { entries: HistoryEntry[] }) {
               <div key={entry.id} className="flex flex-col gap-1.5">
                 <SessionRow
                   accent={entry.accent}
+                  icon={<DayIcon group={entry.group} type={entry.type} />}
+                  expanded={open}
                   title={entry.title}
                   subtitle={entry.subtitle}
                   status={entry.statusLabel}
@@ -102,10 +109,13 @@ export function HistoryLog({ entries }: { entries: HistoryEntry[] }) {
                   onClick={() => setOpenId(open ? null : entry.id)}
                 />
                 {open ? (
-                  <div className="flex flex-col gap-2 rounded-xl border border-line bg-sunk px-3.5 py-3">
+                  <div className={cn(
+                      "mx-2.5 mb-2.5 flex flex-col gap-2.5 rounded-lg bg-soft px-3.5 pt-3.5",
+                      entry.href ? "pb-0.5" : "pb-3.5",
+                    )}>
                     {entry.details.map((d) => (
                       <div key={d.label} className="flex items-baseline gap-3">
-                        <span className="flex-1 text-[11px] leading-none tracking-[0.06em] text-faint uppercase">
+                        <span className="flex-1 text-[12.5px] leading-none font-medium text-mid">
                           {d.label}
                         </span>
                         <span className="num text-[13px] leading-none font-semibold">
@@ -116,9 +126,10 @@ export function HistoryLog({ entries }: { entries: HistoryEntry[] }) {
                     {entry.href ? (
                       <Link
                         href={entry.href}
-                        className="pt-1 text-[13px] leading-none font-medium text-clay"
+                        className="flex h-11 items-center gap-1 text-[13px] leading-none font-bold text-clay"
                       >
-                        {entry.group === "run" ? "ver sesión ›" : "ver resumen ›"}
+                        {entry.group === "run" ? "Ver sesión" : "Ver resumen"}
+                        <ChevronRight aria-hidden size={16} />
                       </Link>
                     ) : null}
                   </div>

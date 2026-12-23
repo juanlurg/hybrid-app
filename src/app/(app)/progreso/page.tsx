@@ -379,7 +379,10 @@ export default async function ProgresoPage() {
   /* ── consistency grid, current phase ─────────────────────────── */
 
   const phaseConfig = phaseEngineConfig(config, phase);
-  const gridWeeks = Array.from({ length: phase.weeks }, (_, i) => {
+  // The weeks lived, never fewer than four rows: a phase is up to twelve
+  // weeks and ten of them empty bury the ones that say something.
+  const gridLength = Math.min(phase.weeks, Math.max(4, placement.week));
+  const gridWeeks = Array.from({ length: gridLength }, (_, i) => {
     const week = i + 1;
     const days = seasonDays.filter(
       (d) => d.phaseId === phase.id && d.week === week,
@@ -538,6 +541,7 @@ export default async function ProgresoPage() {
     return {
       id: s.id,
       group,
+      type: s.session_type,
       accent: accentFor(group),
       title: s.title || day?.title || "Sesión",
       status: s.status,
@@ -592,8 +596,8 @@ export default async function ProgresoPage() {
     : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex-none px-5 pt-6">
+    <div className="no-scrollbar under-tabs min-h-0 flex-1 overflow-auto">
+      <header className="px-5 pt-6">
         <h1 className="text-[34px] leading-[1.1] font-extrabold tracking-[-0.02em]">
           Progreso
         </h1>
@@ -604,7 +608,6 @@ export default async function ProgresoPage() {
         </p>
       </header>
 
-      <div className="no-scrollbar flex-1 overflow-auto pb-6">
         <div className="mx-5 mt-4.5 flex items-center gap-4 rounded-3xl bg-panel px-5 py-4.5 text-on-panel shadow-panel">
           <div className="flex-none">
             <div className="flex items-baseline gap-1">
@@ -653,7 +656,9 @@ export default async function ProgresoPage() {
         <HistoryTabs
           constancia={
             <>
-              <PaneLabel right={phase.name}>Constancia</PaneLabel>
+              <PaneLabel right={`${phase.name} · ${phase.weeks} sem`}>
+                Constancia
+              </PaneLabel>
               <div className="mx-5 rounded-2xl bg-surface px-3.5 pt-3.5 pb-4 shadow-card">
                 <div className="flex items-center gap-2 pb-2">
                   <span className="w-[30px] flex-none" />
@@ -922,7 +927,6 @@ export default async function ProgresoPage() {
             </>
           }
         />
-      </div>
     </div>
   );
 }

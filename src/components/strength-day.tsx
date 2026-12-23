@@ -100,7 +100,7 @@ export function StrengthDay({
                   </span>
                 </div>
                 {perSide ? (
-                  <div className="ml-auto flex flex-none flex-col items-end gap-2 pb-1">
+                  <div className="flex flex-none flex-col gap-2 pb-1">
                     <PlateBar perSide={perSide} onPanel scale={1.2} />
                     <span className="num text-[12px] leading-none font-semibold text-panel-soft">
                       {perSideLabel(perSide)}
@@ -161,7 +161,7 @@ export function StrengthDay({
           <div className="mx-5 flex flex-col rounded-2xl bg-surface p-1.5 shadow-card">
             {rest.map((e, i) => (
               <div key={e.id} className="flex items-center gap-3 rounded-lg p-2.5">
-                <span className="num flex h-7 w-7 flex-none items-center justify-center rounded-[9px] bg-soft text-[12px] leading-none font-extrabold text-mid">
+                <span className="num flex h-7 w-7 flex-none items-center justify-center rounded-sm bg-soft text-[12px] leading-none font-extrabold text-mid">
                   {i + (primary ? 2 : 1)}
                 </span>
                 <div className="min-w-0 flex-1">

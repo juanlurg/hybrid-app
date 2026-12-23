@@ -1100,6 +1100,24 @@ export function SessionRunner({
           })}
         </div>
 
+        {/* First under the sets, always: a note about the last one must not
+            push the clock off the screen. */}
+        {rest ? (
+          <div className="mt-3.5">
+            <RestBar
+              rest={rest}
+              onSkip={() => {
+                stop();
+                notif.dismissRest(exercise.name, totalDone, totalSets);
+              }}
+              onExtend={() => {
+                extend(30);
+                notif.extendRest(rest.left + 30);
+              }}
+            />
+          </div>
+        ) : null}
+
         {banner ? (
           <Note
             className="mt-3.5"
@@ -1155,22 +1173,6 @@ export function SessionRunner({
                 </button>
               ))}
             </div>
-          </div>
-        ) : null}
-
-        {rest ? (
-          <div className="mt-3.5">
-            <RestBar
-              rest={rest}
-              onSkip={() => {
-                stop();
-                notif.dismissRest(exercise.name, totalDone, totalSets);
-              }}
-              onExtend={() => {
-                extend(30);
-                notif.extendRest(rest.left + 30);
-              }}
-            />
           </div>
         ) : null}
 
@@ -1550,7 +1552,7 @@ export function SessionRunner({
   );
 }
 
-/** A panel from the bottom of the screen; tapping the scrim closes it. */
+/** A panel from the bottom of the screen; the scrim or Escape closes it. */
 function Sheet({
   children,
   onClose,
@@ -1558,15 +1560,27 @@ function Sheet({
   children: React.ReactNode;
   onClose: () => void;
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <div className="absolute inset-0 z-20 flex flex-col bg-[rgb(31_29_27/0.44)]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="absolute inset-0 z-20 flex flex-col bg-[rgb(31_29_27/0.44)]"
+    >
       <button
         type="button"
         aria-label="Cerrar"
         onClick={onClose}
         className="flex-1 cursor-default"
       />
-      <div className="animate-sheet rounded-t-[28px] bg-surface px-5 pt-2.5 pb-8 shadow-float">
+      <div className="animate-sheet rounded-t-3xl bg-surface px-5 pt-2.5 pb-[calc(2rem+var(--safe-bottom))] shadow-float">
         <div className="mx-auto h-[5px] w-10 rounded-full bg-hairline" />
         <div className="mt-4">{children}</div>
       </div>

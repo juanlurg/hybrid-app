@@ -285,36 +285,36 @@ export default async function HoyPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex-none px-5 pt-6">
-        <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-[14px] leading-none font-semibold text-mid">
-            {formatDayFull(today)}
-          </span>
-          {clamped ? null : (
-            <Link
-              href="/semana"
-              className="flex h-[30px] flex-none items-center gap-1.5 rounded-full bg-surface px-3 text-[12px] leading-none font-bold text-ink shadow-raised"
-            >
-              <span
-                aria-hidden
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: accentFor("strength") }}
-              />
-              Semana {placement.week} de {phase.weeks}
-            </Link>
-          )}
-        </div>
-        <h1 className="mt-2.5 text-[34px] leading-[1.1] font-extrabold tracking-[-0.02em]">
-          {heading.title}
-        </h1>
-        {heading.subtitle ? (
-          <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
-            {heading.subtitle}
-          </p>
-        ) : null}
-      </header>
+      <div className="no-scrollbar flex-1 overflow-auto pb-6">
+        <header className="px-5 pt-6 pb-5">
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 truncate text-[14px] leading-none font-semibold text-mid">
+              {formatDayFull(today)}
+            </span>
+            {clamped ? null : (
+              <Link
+                href="/semana"
+                className="flex h-10 flex-none items-center gap-1.5 rounded-full bg-surface px-3.5 text-[12.5px] leading-none font-bold text-ink shadow-raised"
+              >
+                <span
+                  aria-hidden
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ background: accentFor("strength") }}
+                />
+                Semana {placement.week} de {phase.weeks}
+              </Link>
+            )}
+          </div>
+          <h1 className="mt-1.5 text-[34px] leading-[1.1] font-extrabold tracking-[-0.02em]">
+            {heading.title}
+          </h1>
+          {heading.subtitle ? (
+            <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
+              {heading.subtitle}
+            </p>
+          ) : null}
+        </header>
 
-      <div className="no-scrollbar flex-1 overflow-auto pt-5 pb-6">
         <SyncStatus />
 
         {week.length > 0 ? (

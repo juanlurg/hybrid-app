@@ -2,16 +2,16 @@
 
 import { useState, type ReactNode } from "react";
 
-import { cn } from "@/lib/cn";
+import { Segmented } from "@/components/ui/kit";
 
 const TABS = [
-  { key: "constancia", label: "Constancia" },
-  { key: "records", label: "Récords" },
-  { key: "registro", label: "Registro" },
-  { key: "carrera", label: "Carrera" },
-] as const;
+  { value: "constancia", label: "Constancia" },
+  { value: "records", label: "Récords" },
+  { value: "registro", label: "Registro" },
+  { value: "carrera", label: "Carrera" },
+] as const satisfies ReadonlyArray<{ value: string; label: string }>;
 
-type TabKey = (typeof TABS)[number]["key"];
+type TabKey = (typeof TABS)[number]["value"];
 
 /**
  * Four ledgers, one at a time: ~90 data points in a single scroll read
@@ -34,25 +34,15 @@ export function HistoryTabs({
 
   return (
     <>
-      <div className="mx-5 mt-5 flex gap-1 rounded-full bg-quiet p-1">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            aria-pressed={tab === t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "h-9 min-w-0 flex-auto truncate rounded-full px-1 text-[13px] leading-none font-bold",
-              tab === t.key ? "bg-surface text-ink shadow-raised" : "text-mid",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        className="mx-5 mt-5"
+        value={tab}
+        options={TABS}
+        onChange={setTab}
+      />
       {TABS.map((t) => (
-        <div key={t.key} hidden={tab !== t.key}>
-          {panes[t.key]}
+        <div key={t.value} hidden={tab !== t.value}>
+          {panes[t.value]}
         </div>
       ))}
     </>

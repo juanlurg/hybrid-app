@@ -86,7 +86,7 @@ export default async function ExtraPage({
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar title={formatDayFull(date)} href={back} />
 
-      <div className="no-scrollbar flex-1 overflow-auto">
+      <div className="no-scrollbar flex flex-1 flex-col overflow-auto">
         <div className="px-5 pt-3.5">
           <Card>
             <div className="text-[11px] leading-none font-bold tracking-[0.13em] text-run uppercase">

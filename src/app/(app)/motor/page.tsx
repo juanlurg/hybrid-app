@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { requireAthlete } from "@/lib/data/athlete";
@@ -244,38 +245,38 @@ export default async function MotorPage({
         active={liftRow.key}
       />
 
-      <div className="flex-1 overflow-auto pb-6">
+      <div className="no-scrollbar under-tabs flex-1 overflow-auto">
         {/* ── where this week's number comes from ──────────────── */}
         <div className="px-5 pt-4">
           <Card>
-            <div className="font-display text-[11px] leading-none font-semibold tracking-[0.14em] text-clay uppercase">
+            <div className="text-[11px] leading-none font-bold tracking-[0.13em] text-clay uppercase">
               {liftRow.name} · esta semana
             </div>
 
             <dl className="mt-3 flex flex-col gap-[9px]">
               {terms.map((term) => (
                 <div key={term.label} className="flex items-baseline gap-2.5">
-                  <dt className="flex-1 text-[13px] leading-[1.3] text-mid">
+                  <dt className="flex-1 text-[13px] leading-[1.3] font-medium text-mid">
                     {term.label}
                   </dt>
-                  <dd className="num flex-none text-[13.5px] leading-none font-semibold">
+                  <dd className="num flex-none text-[13.5px] leading-none font-bold">
                     {term.value}
                   </dd>
                 </div>
               ))}
             </dl>
 
-            <div className="mt-3.5 flex items-baseline gap-2.5 border-t border-edge pt-3">
-              <span className="font-display flex-1 text-[12px] leading-none font-semibold tracking-[0.1em] uppercase">
+            <div className="mt-3.5 flex items-baseline gap-2.5 border-t border-line pt-4">
+              <span className="flex-1 text-[15px] leading-none font-bold">
                 Peso de trabajo
               </span>
-              <span className="num flex-none text-[28px] leading-none font-bold tracking-[-0.02em] text-clay">
+              <span className="num flex-none text-[36px] leading-none font-extrabold tracking-[-0.03em] text-clay">
                 {formatWeight(currentKg)}
-                <span className="text-[13px] font-semibold uppercase"> kg</span>
+                <span className="text-[15px] font-bold tracking-normal text-mid"> kg</span>
               </span>
             </div>
 
-            <p className="mt-3 text-[13px] leading-[1.55] text-mid">
+            <p className="mt-3 text-[13px] leading-[1.5] font-medium text-mid">
               {stateText}
             </p>
           </Card>
@@ -284,7 +285,7 @@ export default async function MotorPage({
         {/* ── the season, projected ────────────────────────────── */}
         <div className="px-5 pt-3.5">
           <Card>
-            <div className="font-display text-[11px] leading-none font-semibold tracking-[0.14em] text-mid uppercase">
+            <div className="text-[15px] leading-tight font-bold">
               Toda la temporada
             </div>
             <div
@@ -319,9 +320,9 @@ export default async function MotorPage({
                 );
               })}
             </div>
-            <p className="mt-2 text-[12px] leading-[1.5] text-mid">
+            <p className="mt-2.5 text-[12.5px] leading-[1.5] font-medium text-mid">
               Lo que pedirá el plan cada semana si no hay fallos · máximo{" "}
-              {formatWeight(maxKg)} kg. Verde, esta semana; tenue, descargas
+              {formatWeight(maxKg)} kg. Destacada, esta semana; tenues, descargas
               {failWeeks.size > 0 ? "; rojo, semanas con fallo" : ""}.
             </p>
           </Card>
@@ -382,19 +383,19 @@ export default async function MotorPage({
                     style={{ borderColor: EVENT_TONE[e.kind] ?? TONE.ink }}
                   >
                     <div className="flex items-baseline gap-2">
-                      <span className="num text-[11px] leading-none font-semibold tracking-[0.1em] text-mid uppercase">
+                      <span className="num text-[12px] leading-none font-semibold text-mid">
                         {formatDayShort(e.created_at.slice(0, 10) as IsoDate)}
                         {e.week != null ? ` · semana ${e.week}` : ""}
                       </span>
                       {reverted ? (
-                        <span className="font-display text-[11px] leading-none font-semibold tracking-[0.1em] text-faint uppercase">
+                        <span className="text-[12px] leading-none font-semibold text-faint">
                           deshecho
                         </span>
                       ) : null}
                     </div>
                     <div
                       className={cn(
-                        "mt-1.5 text-[13.5px] leading-[1.25] font-semibold",
+                        "mt-1.5 text-[14px] leading-[1.3] font-bold",
                         reverted && "text-faint line-through",
                       )}
                     >
@@ -414,14 +415,12 @@ export default async function MotorPage({
 
         <Link
           href="/ajustes#ajustes-motor"
-          className="mt-3.5 flex items-center gap-2.5 px-6 py-2"
+          className="mt-3.5 flex min-h-11 items-center gap-2.5 px-6"
         >
-          <span className="flex-1 text-[13px] leading-[1.4] text-mid">
+          <span className="flex-1 text-[13px] leading-[1.4] font-medium text-mid">
             Cambiar la regla, el redondeo o los incrementos · Ajustes
           </span>
-          <span aria-hidden className="text-[13px] leading-none text-mid">
-            ›
-          </span>
+          <ChevronRight aria-hidden size={16} className="flex-none text-faint" />
         </Link>
       </div>
     </div>

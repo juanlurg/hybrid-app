@@ -65,8 +65,11 @@ function subtitleFor(day: ResolvedDay): string {
   }
   if (day.group === "run" || day.group === "mobility") {
     const what = day.group === "run" ? day.prescription || day.subtitle : day.subtitle;
-    return day.estimatedMinutes > 0 && !what.includes("′")
-      ? `${what} · ${day.estimatedMinutes}′`
+    // "55' Z2" already says its 55 minutes; "3×8' Z4" does not say its 45.
+    // The total leads, so a narrow row cuts the detail and not the figure.
+    const said = new RegExp(`(^|\\D)${day.estimatedMinutes}['′]`).test(what);
+    return day.estimatedMinutes > 0 && !said
+      ? `${day.estimatedMinutes}′ · ${what}`
       : what;
   }
   return day.subtitle;
@@ -241,7 +244,7 @@ export default async function SemanaPage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-none items-start gap-3 px-5 pt-6">
+      <header className="flex flex-none items-start gap-3 px-5 pt-6 pb-3">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[11px] leading-none font-bold tracking-[0.13em] text-clay uppercase">
             {phase.name}
@@ -260,8 +263,8 @@ export default async function SemanaPage({
         />
       </header>
 
-      <div className="no-scrollbar flex-1 overflow-auto pb-6">
-        <div className="mx-5 mt-4.5 flex items-center gap-4 rounded-2xl bg-surface px-4.5 py-4 shadow-card">
+      <div className="no-scrollbar under-tabs flex-1 overflow-auto">
+        <div className="mx-5 mt-1.5 flex items-center gap-4 rounded-2xl bg-surface px-4.5 py-4 shadow-card">
           <div className="min-w-0 flex-1">
             <div className="text-[15px] leading-[1.3] font-bold">{noteTitle}</div>
             <div className="mt-1 text-[13px] leading-[1.45] font-medium text-mid">
@@ -464,7 +467,7 @@ export default async function SemanaPage({
                   <Plus aria-hidden size={18} />
                 </span>
                 <span className="min-w-0 flex-1 text-[14px] leading-[1.3] font-bold text-body">
-                  Añadir una sesión fuera del plan
+                  Añadir sesión extra
                 </span>
                 <ChevronRight aria-hidden size={18} className="flex-none text-faint" />
               </Link>
