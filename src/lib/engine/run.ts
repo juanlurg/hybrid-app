@@ -541,9 +541,12 @@ export function decoupling(
 /** A gap between samples longer than this is a paused watch, not running. */
 const PAUSE_SECONDS = 10;
 
+/** The pulse is still climbing: counted, it reads as drift. */
+const WARM_UP_SECONDS = 10 * 60;
+
 /**
  * `decoupling` read off the watch's samples (elapsed seconds, metres, bpm),
- * split at half the time run. Null under 20 minutes of usable samples.
+ * split at half the time run once warm. Null under 20 minutes of that.
  */
 export function driftFromSamples(
   time: readonly (number | null)[],
@@ -551,11 +554,13 @@ export function driftFromSamples(
   heartrate: readonly (number | null)[],
 ): number | null {
   const steps: Array<{ s: number; m: number; bpm: number }> = [];
+  const warm = (time[0] ?? 0) + WARM_UP_SECONDS;
   for (let i = 1; i < time.length; i++) {
     const [t0, t1, d0, d1, bpm] = [
       time[i - 1], time[i], distance[i - 1], distance[i], heartrate[i],
     ];
     if (t0 == null || t1 == null || d0 == null || d1 == null || !bpm) continue;
+    if (t0 < warm) continue;
     const s = t1 - t0;
     if (s > 0 && s <= PAUSE_SECONDS) steps.push({ s, m: d1 - d0, bpm });
   }
