@@ -538,6 +538,47 @@ export function decoupling(
   return Math.round(((a - b) / a) * 1000) / 10;
 }
 
+/** A gap between samples longer than this is a paused watch, not running. */
+const PAUSE_SECONDS = 10;
+
+/**
+ * `decoupling` read off the watch's samples (elapsed seconds, metres, bpm),
+ * split at half the time run. Null under 20 minutes of usable samples.
+ */
+export function driftFromSamples(
+  time: readonly (number | null)[],
+  distance: readonly (number | null)[],
+  heartrate: readonly (number | null)[],
+): number | null {
+  const steps: Array<{ s: number; m: number; bpm: number }> = [];
+  for (let i = 1; i < time.length; i++) {
+    const [t0, t1, d0, d1, bpm] = [
+      time[i - 1], time[i], distance[i - 1], distance[i], heartrate[i],
+    ];
+    if (t0 == null || t1 == null || d0 == null || d1 == null || !bpm) continue;
+    const s = t1 - t0;
+    if (s > 0 && s <= PAUSE_SECONDS) steps.push({ s, m: d1 - d0, bpm });
+  }
+  const total = steps.reduce((sum, x) => sum + x.s, 0);
+  if (total < 20 * 60) return null;
+
+  const halves = [0, 1].map(() => ({ s: 0, m: 0, beats: 0 }));
+  let run = 0;
+  for (const x of steps) {
+    const h = halves[run < total / 2 ? 0 : 1];
+    h.s += x.s;
+    h.m += x.m;
+    h.beats += x.s * x.bpm;
+    run += x.s;
+  }
+  if (halves.some((h) => h.m <= 0)) return null;
+  const [first, second] = halves.map((h) => ({
+    paceSecPerKm: (h.s / h.m) * 1000,
+    avgHr: h.beats / h.s,
+  }));
+  return decoupling(first, second);
+}
+
 /** Half-marathon target pace from a 10K time: 10K pace + 15–20 s/km. */
 export function halfTargetPace(tenKSeconds: number): {
   loSecPerKm: number;

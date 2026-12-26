@@ -291,7 +291,7 @@ export const MCP_TOOLS: McpTool[] = [
                 zones: watch?.zones
                   .filter((z) => z.seconds > 0)
                   .map((z) => ({ upToBpm: z.upToBpm, minutes: round1(z.seconds / 60) })),
-                laps: watch?.laps.map((l) =>
+                laps: watch?.laps.filter((l) => l.seconds > 0).map((l) =>
                   compact({
                     type: l.work ? "work" : "recovery",
                     minutes: round1(l.seconds / 60),

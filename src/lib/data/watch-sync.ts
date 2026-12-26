@@ -13,6 +13,7 @@ import {
   WATCH_DAYS,
   WATCH_PREFIX,
 } from "@/lib/domain/watch";
+import { driftFromSamples } from "@/lib/engine/run";
 import type { QueueOp } from "@/lib/offline/queue";
 import { createAdminClient } from "@/lib/supabase/server";
 
@@ -81,8 +82,6 @@ const activities = z.array(
 
 const activityDetail = z.object({
   max_heartrate: z.number().nullish(),
-  /** Pa:HR drift, in percent. */
-  decoupling: z.number().nullish(),
   icu_hr_zones: z.array(z.number()).nullish(),
   icu_hr_zone_times: z.array(z.number()).nullish(),
   icu_intervals: z
@@ -97,6 +96,10 @@ const activityDetail = z.object({
     )
     .nullish(),
 });
+
+const streams = z.array(
+  z.object({ type: z.string(), data: z.array(z.number().nullable()) }),
+);
 
 const kmOf = (metres: number | null | undefined) =>
   metres ? Math.round(metres / 10) / 100 : null;
@@ -250,6 +253,30 @@ export function queueWatchSync(userId: string) {
 const DETAIL_DAYS = 35;
 const DETAILS_PER_READ = 10;
 
+/**
+ * Pa:HR drift off the samples: intervals.icu's own `decoupling` needs a
+ * power meter, so a run comes without it. Losing it does not lose the laps:
+ * a long run without drift is read again the next time.
+ */
+async function readDrift(key: string, activityId: string) {
+  try {
+    const all = streams.parse(
+      await call(
+        key,
+        `/activity/${encodeURIComponent(activityId)}/streams.json?types=time&types=distance&types=heartrate`,
+      ),
+    );
+    const of = (type: string) => all.find((s) => s.type === type)?.data ?? [];
+    const drift = driftFromSamples(of("time"), of("distance"), of("heartrate"));
+    return drift != null && Math.abs(drift) <= 50 ? drift : null;
+  } catch (cause) {
+    console.error("[watch] reading a run's drift failed", {
+      message: cause instanceof Error ? cause.message : String(cause),
+    });
+    return null;
+  }
+}
+
 /** One activity's zones and laps, for the session it was. */
 async function readDetail(
   key: string,
@@ -261,16 +288,13 @@ async function readDetail(
       `/activity/${encodeURIComponent(run.activityId)}?intervals=true`,
     ),
   );
-  const drift =
-    a.decoupling == null ? null : Math.round(a.decoupling * 10) / 10;
   const times = a.icu_hr_zone_times ?? [];
   return {
     kind: "run_detail",
     sessionId: run.sessionId,
     maxHr: bpmOf(a.max_heartrate),
     // Drift only means something at a steady effort.
-    decouplingPct:
-      run.long && drift != null && Math.abs(drift) <= 50 ? drift : null,
+    decouplingPct: run.long ? await readDrift(key, run.activityId) : null,
     watch: {
       activityId: run.activityId,
       zones: (a.icu_hr_zones ?? []).map((upToBpm, i) => ({
@@ -312,7 +336,7 @@ export async function runsFromWatch(athlete: LoadedAthlete): Promise<QueueOp[]> 
     db
       .from("sessions")
       .select(
-        "id, slot_id, scheduled_on, session_type, status, run_logs(duration_seconds, distance_km, avg_hr, perceived_effort, notes, watch)",
+        "id, slot_id, scheduled_on, session_type, status, run_logs(duration_seconds, distance_km, avg_hr, perceived_effort, notes, decoupling_pct, watch)",
       )
       .eq("user_id", athlete.userId)
       .in("session_type", ["run_quality", "run_long", "run_easy", "run_test"])
@@ -365,7 +389,7 @@ export async function runsFromWatch(athlete: LoadedAthlete): Promise<QueueOp[]> 
   const taken = new Set(
     sessions.map((s) => (s.run_logs?.watch as RunWatch | null)?.activityId),
   );
-  const pairs = pairRuns(
+  const paired = pairRuns(
     sessions
       .filter((s) => s.run_logs && !s.run_logs.watch)
       .map((s) => ({
@@ -376,12 +400,21 @@ export async function runsFromWatch(athlete: LoadedAthlete): Promise<QueueOp[]> 
       })),
     runs.filter((a) => !taken.has(a.id)),
   );
+  // Read already, but a long run whose drift did not come.
+  const driftless = sessions.flatMap((s) => {
+    const watch = s.run_logs?.watch as RunWatch | null | undefined;
+    return watch &&
+      s.session_type === "run_long" &&
+      s.run_logs!.decoupling_pct == null
+      ? [{ sessionId: s.id, activityId: watch.activityId }]
+      : [];
+  });
   const long = new Set(
     sessions.filter((s) => s.session_type === "run_long").map((s) => s.id),
   );
   // One that fails is asked for again the next time the app opens.
   const details = await Promise.allSettled(
-    pairs
+    [...paired, ...driftless]
       .slice(0, DETAILS_PER_READ)
       .map((p) =>
         readDetail(link.api_key, { ...p, long: long.has(p.sessionId) }),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   decoupling,
+  driftFromSamples,
   formatPace,
   halfTargetPace,
   hrZones,
@@ -76,6 +77,38 @@ describe("run blocks", () => {
     const b = runBlocks("90' Z2, últimos 10' progresivos", 168);
     expect(b[1].title).toBe("Rodaje continuo");
     expect(b[1].hr).toBe("136–150 ppm");
+  });
+});
+
+describe("driftFromSamples", () => {
+  /** 1 Hz at `speed` m/s; the pulse goes from `hr1` to `hr2` at half way. */
+  const samples = (min: number, hr1: number, hr2: number, speed = 2) => {
+    const n = min * 60 + 1;
+    return {
+      time: Array.from({ length: n }, (_, i) => i),
+      distance: Array.from({ length: n }, (_, i) => i * speed),
+      hr: Array.from({ length: n }, (_, i) => (i <= n / 2 ? hr1 : hr2)),
+    };
+  };
+
+  it("reads a rising pulse at the same pace as drift", () => {
+    const s = samples(50, 150, 156);
+    expect(driftFromSamples(s.time, s.distance, s.hr)).toBeCloseTo(3.8, 1);
+  });
+
+  it("leaves a paused watch out and skips missing samples", () => {
+    const s = samples(50, 150, 150);
+    const paused = s.time.map((t) => (t > 600 ? t + 300 : t));
+    const hr = s.hr.map((b, i) => (i % 7 === 0 ? null : b));
+    expect(driftFromSamples(paused, s.distance, hr)).toBeCloseTo(0, 1);
+  });
+
+  it("says nothing without pulse, distance or 20 minutes", () => {
+    const s = samples(50, 150, 156);
+    expect(driftFromSamples(s.time, s.distance, [])).toBeNull();
+    expect(driftFromSamples(s.time, s.time.map(() => 0), s.hr)).toBeNull();
+    const short = samples(15, 150, 156);
+    expect(driftFromSamples(short.time, short.distance, short.hr)).toBeNull();
   });
 });
 
