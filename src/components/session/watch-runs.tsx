@@ -21,13 +21,17 @@ export function WatchRuns() {
       busy = true;
       try {
         await flush();
-        const res = await fetch("/api/watch/runs");
-        if (!res.ok) return;
-        const { runs } = (await res.json()) as { runs: QueueOp[] };
-        if (runs.length === 0) return;
-        for (const op of runs) await enqueueOp(op);
-        await flush();
-        router.refresh();
+        // Twice when a run lands: its detail hangs from the row just written.
+        for (let pass = 0; pass < 2; pass++) {
+          const res = await fetch("/api/watch/runs");
+          if (!res.ok) return;
+          const { runs } = (await res.json()) as { runs: QueueOp[] };
+          if (runs.length === 0) return;
+          for (const op of runs) await enqueueOp(op);
+          await flush();
+          router.refresh();
+          if (!runs.some((op) => op.kind === "run_log")) return;
+        }
       } catch {
         // Offline: the next time the app opens.
       } finally {

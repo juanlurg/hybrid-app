@@ -8,6 +8,8 @@
  * problem (an IndexedDB adapter in the app, a Map in the tests).
  */
 
+import type { RunWatch } from "@/lib/domain/watch";
+
 export interface SessionKey {
   phaseId: string;
   slotId: string;
@@ -72,6 +74,15 @@ export type QueueOp =
       loggedAt: string;
     }
   | {
+      /** What the watch adds to a run already logged; its figures stay. */
+      kind: "run_detail";
+      sessionId: string;
+      maxHr: number | null;
+      decouplingPct: number | null;
+      watch: RunWatch;
+      loggedAt: string;
+    }
+  | {
       kind: "mobility_log";
       performedOn: string;
       completedSlugs: string[];
@@ -119,6 +130,8 @@ export function opKey(op: QueueOp): string {
       return `${op.localSessionId}:finish`;
     case "run_log":
       return `run:${op.key.scheduledOn}:${op.key.slotId}`;
+    case "run_detail":
+      return `detail:${op.sessionId}`;
     case "mobility_log":
       return `mob:${op.performedOn}`;
     // One key for both, like set_log/set_unlog: an extra deleted before
@@ -198,6 +211,14 @@ export interface RunLogEnvelope {
   opKey: string;
 }
 
+export interface RunDetailEnvelope {
+  sessionId: string;
+  maxHr: number | null;
+  decouplingPct: number | null;
+  watch: RunWatch;
+  opKey: string;
+}
+
 export interface MobilityLogEnvelope {
   performedOn: string;
   completedSlugs: string[];
@@ -229,6 +250,7 @@ export interface SyncRequest {
   runLogs: RunLogEnvelope[];
   mobilityLogs: MobilityLogEnvelope[];
   extras: ExtraEnvelope[];
+  runDetails: RunDetailEnvelope[];
 }
 
 export interface SyncSessionResult {
@@ -268,11 +290,13 @@ export function buildEnvelopes(
   runLogs: RunLogEnvelope[];
   mobilityLogs: MobilityLogEnvelope[];
   extras: ExtraEnvelope[];
+  runDetails: RunDetailEnvelope[];
 } {
   const bySession = new Map<string, SessionEnvelope>();
   const runLogs: RunLogEnvelope[] = [];
   const mobilityLogs: MobilityLogEnvelope[] = [];
   const extras: ExtraEnvelope[] = [];
+  const runDetails: RunDetailEnvelope[] = [];
 
   const envelopeFor = (
     localSessionId: string,
@@ -356,6 +380,15 @@ export function buildEnvelopes(
           opKey: k,
         });
         break;
+      case "run_detail":
+        runDetails.push({
+          sessionId: op.sessionId,
+          maxHr: op.maxHr,
+          decouplingPct: op.decouplingPct,
+          watch: op.watch,
+          opKey: k,
+        });
+        break;
       case "mobility_log":
         mobilityLogs.push({
           performedOn: op.performedOn,
@@ -392,5 +425,11 @@ export function buildEnvelopes(
     env.sets.sort((a, b) => a.loggedAt.localeCompare(b.loggedAt));
   }
 
-  return { sessions: [...bySession.values()], runLogs, mobilityLogs, extras };
+  return {
+    sessions: [...bySession.values()],
+    runLogs,
+    mobilityLogs,
+    extras,
+    runDetails,
+  };
 }

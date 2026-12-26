@@ -5,6 +5,7 @@ import { DEFAULT_ENGINE_CONFIG } from "@/lib/engine";
 
 import type { AthleteContext } from "./plan";
 import {
+  pairRuns,
   plannedRuns,
   recordedRuns,
   watchName,
@@ -168,6 +169,7 @@ describe("plannedRuns", () => {
 
 describe("recordedRuns", () => {
   const run = (date: string, over: Partial<WatchActivity> = {}): WatchActivity => ({
+    id: date,
     date,
     seconds: 2563,
     km: 5.01,
@@ -231,5 +233,49 @@ describe("recordedRuns", () => {
     expect(
       read([day], [["2026-12-22", { closed: false, rpe: 6, notes: "bien" }]]),
     ).toMatchObject([{ perceivedEffort: 6, notes: "bien", avgHr: 154 }]);
+  });
+});
+
+describe("pairRuns", () => {
+  const act = (id: string, date: string, seconds: number, km: number | null) => ({
+    id, date, seconds, km, avgHr: 150, rpe: null,
+  });
+  const bare = (sessionId: string, scheduledOn: string, min: number | null, km: number | null) => ({
+    sessionId, scheduledOn, seconds: min == null ? null : min * 60, km,
+  });
+
+  it("finds a run done two days before the plan's date", () => {
+    expect(
+      pairRuns(
+        [bare("tue", "2026-12-22", 43, 5.01), bare("sat", "2026-12-26", 50, 6.14)],
+        [act("a", "2026-12-22", 2563, 5.01), act("b", "2026-12-24", 2990, 6.14)],
+      ),
+    ).toEqual([
+      { sessionId: "tue", activityId: "a" },
+      { sessionId: "sat", activityId: "b" },
+    ]);
+  });
+
+  it("gives an activity to one session only, the nearest", () => {
+    expect(
+      pairRuns(
+        [bare("far", "2026-12-26", 43, 5), bare("near", "2026-12-22", 43, 5)],
+        [act("a", "2026-12-22", 2563, 5.01)],
+      ),
+    ).toEqual([{ sessionId: "near", activityId: "a" }]);
+  });
+
+  it("leaves out other figures, other weeks and a run without any", () => {
+    const a = [act("a", "2026-12-22", 2563, 5.01)];
+    expect(pairRuns([bare("s", "2026-12-22", 43, 6)], a)).toEqual([]);
+    expect(pairRuns([bare("s", "2026-12-22", 30, 5)], a)).toEqual([]);
+    expect(pairRuns([bare("s", "2026-12-29", 43, 5.01)], a)).toEqual([]);
+    expect(pairRuns([bare("s", "2026-12-22", null, null)], a)).toEqual([]);
+  });
+
+  it("goes by the minutes when there is no distance", () => {
+    expect(
+      pairRuns([bare("s", "2026-12-22", 43, null)], [act("a", "2026-12-22", 2563, 5.01)]),
+    ).toHaveLength(1);
   });
 });

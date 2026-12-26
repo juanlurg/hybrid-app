@@ -180,9 +180,30 @@ describe("buildEnvelopes output vs the /api/sync schema", () => {
     ).toBe(true);
   });
 
+  it("a run's watch detail validates, one op per session", () => {
+    const detail = {
+      kind: "run_detail" as const,
+      sessionId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      maxHr: 171,
+      decouplingPct: 3.2,
+      watch: {
+        activityId: "i113367711",
+        zones: [{ upToBpm: 146, seconds: 600 }],
+        laps: [{ work: true, seconds: 384, km: 1, avgHr: 154, maxHr: 160 }],
+      },
+      loggedAt: "t",
+    };
+    const q = enqueue(enqueue(EMPTY_QUEUE, detail), detail);
+    const parsed = syncRequestSchema.safeParse(request(buildEnvelopes(q)));
+    expect(parsed.success && parsed.data.runDetails).toMatchObject([
+      { watch: detail.watch, opKey: `detail:${detail.sessionId}` },
+    ]);
+  });
+
   it("a queue from before extras existed still parses", () => {
     const old: Partial<SyncRequest> = request(buildEnvelopes(EMPTY_QUEUE));
     delete old.extras;
+    delete old.runDetails;
     const parsed = syncRequestSchema.safeParse(old);
     expect(parsed.success && parsed.data.extras).toEqual([]);
   });
