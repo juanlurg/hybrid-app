@@ -81,19 +81,25 @@ describe("run blocks", () => {
 });
 
 describe("driftFromSamples", () => {
-  /** 1 Hz at `speed` m/s; the pulse goes from `hr1` to `hr2` at half way. */
+  /** 1 Hz at `speed` m/s; past the warm-up, `hr1` for half and then `hr2`. */
   const samples = (min: number, hr1: number, hr2: number, speed = 2) => {
     const n = min * 60 + 1;
     return {
       time: Array.from({ length: n }, (_, i) => i),
       distance: Array.from({ length: n }, (_, i) => i * speed),
-      hr: Array.from({ length: n }, (_, i) => (i <= n / 2 ? hr1 : hr2)),
+      hr: Array.from({ length: n }, (_, i) => (i <= (600 + n) / 2 ? hr1 : hr2)),
     };
   };
 
   it("reads a rising pulse at the same pace as drift", () => {
     const s = samples(50, 150, 156);
     expect(driftFromSamples(s.time, s.distance, s.hr)).toBeCloseTo(3.8, 1);
+  });
+
+  it("does not take the pulse climbing in the warm-up for drift", () => {
+    const s = samples(50, 150, 150);
+    const hr = s.hr.map((b, i) => (i < 600 ? 110 : b));
+    expect(driftFromSamples(s.time, s.distance, hr)).toBeCloseTo(0, 1);
   });
 
   it("leaves a paused watch out and skips missing samples", () => {
@@ -103,11 +109,15 @@ describe("driftFromSamples", () => {
     expect(driftFromSamples(paused, s.distance, hr)).toBeCloseTo(0, 1);
   });
 
-  it("says nothing without pulse, distance or 20 minutes", () => {
+  it("says nothing without pulse, distance or 20 minutes once warm", () => {
     const s = samples(50, 150, 156);
     expect(driftFromSamples(s.time, s.distance, [])).toBeNull();
     expect(driftFromSamples(s.time, s.time.map(() => 0), s.hr)).toBeNull();
-    const short = samples(15, 150, 156);
+    const enough = samples(32, 150, 156);
+    expect(
+      driftFromSamples(enough.time, enough.distance, enough.hr),
+    ).not.toBeNull();
+    const short = samples(29, 150, 156);
     expect(driftFromSamples(short.time, short.distance, short.hr)).toBeNull();
   });
 });

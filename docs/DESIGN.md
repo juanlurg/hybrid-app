@@ -175,7 +175,7 @@ A run with figures or a skipped day is never touched.
 Where `watch_links.run_detail` is on, the same read brings each logged run of
 the last 35 days its time in zone and laps (`run_logs.watch`), max pulse and,
 on a long run, the drift nobody typed — computed from the samples
-(`driftFromSamples`), since intervals.icu only has it with power. `pairRuns` finds the activity by its
+(`driftFromSamples`, minus the first 10 minutes), since intervals.icu only has it with power. `pairRuns` finds the activity by its
 figures, not its date, so a run moved inside its week gets them too. It
 travels as a `run_detail` op; `get_sessions` is what shows it.
 
