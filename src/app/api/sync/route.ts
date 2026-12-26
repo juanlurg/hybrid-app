@@ -792,6 +792,33 @@ export async function POST(request: Request) {
     }
   }
 
+  /* ── what the watch adds to a logged run ─────────────────── */
+  for (const d of body.runDetails) {
+    try {
+      const { error } = await supabase
+        .from("run_logs")
+        .update({ watch: d.watch, max_hr: d.maxHr })
+        .eq("session_id", d.sessionId)
+        .eq("user_id", athlete.userId);
+      if (error) throw new Error(error.message);
+      // A drift the athlete typed wins over the watch's.
+      if (d.decouplingPct != null) {
+        const { error: driftError } = await supabase
+          .from("run_logs")
+          .update({ decoupling_pct: d.decouplingPct })
+          .eq("session_id", d.sessionId)
+          .eq("user_id", athlete.userId)
+          .is("decoupling_pct", null);
+        if (driftError) throw new Error(driftError.message);
+      }
+      ackedKeys.push(d.opKey);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      console.error("[sync] run detail failed", { opKey: d.opKey, message });
+      failures.push({ opKeys: [d.opKey], reason: message, transient: true });
+    }
+  }
+
   /* ── mobility logs ───────────────────────────────────────── */
   for (const m of body.mobilityLogs) {
     try {

@@ -879,6 +879,35 @@ async function main() {
       extraEdited.length === 1 && extraEdited[0].duration_seconds === 2400,
       JSON.stringify(extraEdited),
     );
+    // What the watch adds lands beside the figures typed, never over them.
+    const detailBody = await (
+      await postSync({
+        protocolVersion: 1,
+        deviceId: "smoke",
+        sessions: [],
+        runLogs: [],
+        mobilityLogs: [],
+        runDetails: [
+          {
+            sessionId: extraId,
+            maxHr: 141,
+            decouplingPct: null,
+            watch: {
+              activityId: "i1",
+              zones: [{ upToBpm: 146, seconds: 2400 }],
+              laps: [{ work: true, seconds: 384, km: 1, avgHr: 128, maxHr: 141 }],
+            },
+            opKey: `detail:${extraId}`,
+          },
+        ],
+      })
+    ).json();
+    check(
+      "a watch detail is acked and leaves the typed pulse alone",
+      detailBody.ackedKeys?.includes(`detail:${extraId}`) &&
+        (await extraRows())[0].run_logs?.avg_hr === 128,
+      JSON.stringify(detailBody),
+    );
     const coachView = await (
       await fetch(`${APP_URL}/api/mcp/${MCP_TOKEN}`, {
         method: "POST",
@@ -897,6 +926,11 @@ async function main() {
     check(
       "the coach sees the extra on its day",
       coachView.result?.content?.[0]?.text?.includes('"title":"Rodillo"'),
+      JSON.stringify(coachView).slice(0, 300),
+    );
+    check(
+      "and the laps the watch recorded",
+      coachView.result?.content?.[0]?.text?.includes('"pace":"6:24/km"'),
       JSON.stringify(coachView).slice(0, 300),
     );
     await extraFlush(null);

@@ -15,7 +15,7 @@ import {
 import type { EngineConfig } from "@/lib/engine";
 import type { QueueOp } from "@/lib/offline/queue";
 
-import { addDays, placeDate, type IsoDate } from "./calendar";
+import { addDays, daysBetween, placeDate, type IsoDate } from "./calendar";
 import { phaseSpans, resolveDay, type AthleteContext } from "./plan";
 
 /** Days sent ahead — what intervals.icu itself forwards to Garmin — and read back. */
@@ -216,8 +216,24 @@ export function plannedRuns(input: {
   return runs;
 }
 
+/** What a run keeps of the watch beyond its totals (`run_logs.watch`). */
+export interface RunWatch {
+  /** intervals.icu's id: an activity details one session only. */
+  activityId: string;
+  /** By intervals.icu's own zones, so each carries its ceiling. */
+  zones: Array<{ upToBpm: number; seconds: number }>;
+  laps: Array<{
+    work: boolean;
+    seconds: number;
+    km: number | null;
+    avgHr: number | null;
+    maxHr: number | null;
+  }>;
+}
+
 /** A run intervals.icu got from the watch. */
 export interface WatchActivity {
+  id: string;
   date: IsoDate;
   seconds: number;
   km: number | null;
@@ -276,5 +292,53 @@ export function recordedRuns(input: {
         loggedAt: new Date().toISOString(),
       },
     ];
+  });
+}
+
+/** A logged run still without the watch's detail. */
+export interface BareRun {
+  sessionId: string;
+  scheduledOn: IsoDate;
+  seconds: number | null;
+  km: number | null;
+}
+
+/** Same outing: what was typed is the watch's figure, give or take rounding. */
+function sameRun(run: BareRun, a: WatchActivity): boolean {
+  const byKm = run.km != null && a.km != null;
+  if (!byKm && run.seconds == null) return false;
+  return (
+    (!byKm || Math.abs(run.km! - a.km!) <= 0.15) &&
+    (run.seconds == null ||
+      Math.abs(run.seconds - a.seconds) <= Math.max(60, a.seconds * 0.1))
+  );
+}
+
+/**
+ * Which activity each logged run was. Matched on its figures, not its date:
+ * a run done another day of its week is filed under the plan's
+ * (`scheduled_on`). The nearest day wins, and nothing is used twice.
+ */
+export function pairRuns(
+  runs: readonly BareRun[],
+  activities: readonly WatchActivity[],
+): Array<{ sessionId: string; activityId: string }> {
+  const pairs = runs
+    .flatMap((r) =>
+      activities.filter((a) => sameRun(r, a)).map((a) => ({
+        sessionId: r.sessionId,
+        activityId: a.id,
+        days: Math.abs(daysBetween(r.scheduledOn, a.date)),
+        off: Math.abs((r.seconds ?? a.seconds) - a.seconds),
+      })),
+    )
+    .filter((p) => p.days < 7)
+    .sort((x, y) => x.days - y.days || x.off - y.off);
+
+  const used = new Set<string>();
+  return pairs.flatMap(({ sessionId, activityId }) => {
+    if (used.has(sessionId) || used.has(activityId)) return [];
+    used.add(sessionId).add(activityId);
+    return [{ sessionId, activityId }];
   });
 }

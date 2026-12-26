@@ -6,8 +6,10 @@ import { z } from "zod";
 import { loadAthleteFor, type LoadedAthlete } from "@/lib/data/athlete";
 import { addDays, todayIso } from "@/lib/domain/calendar";
 import {
+  pairRuns,
   plannedRuns,
   recordedRuns,
+  type RunWatch,
   WATCH_DAYS,
   WATCH_PREFIX,
 } from "@/lib/domain/watch";
@@ -20,7 +22,7 @@ import { createAdminClient } from "@/lib/supabase/server";
  * recorded. Only events marked `WATCH_PREFIX` are touched.
  */
 
-const API = "https://intervals.icu/api/v1/athlete/0";
+const API = "https://intervals.icu/api/v1";
 
 /** A failure the athlete can read and act on. */
 export class WatchError extends Error {}
@@ -67,6 +69,7 @@ const calendarEvents = z.array(
 
 const activities = z.array(
   z.object({
+    id: z.string(),
     type: z.string().nullish(),
     start_date_local: z.string(),
     moving_time: z.number().nullish(),
@@ -76,6 +79,30 @@ const activities = z.array(
   }),
 );
 
+const activityDetail = z.object({
+  max_heartrate: z.number().nullish(),
+  /** Pa:HR drift, in percent. */
+  decoupling: z.number().nullish(),
+  icu_hr_zones: z.array(z.number()).nullish(),
+  icu_hr_zone_times: z.array(z.number()).nullish(),
+  icu_intervals: z
+    .array(
+      z.object({
+        type: z.string().nullish(),
+        moving_time: z.number().nullish(),
+        distance: z.number().nullish(),
+        average_heartrate: z.number().nullish(),
+        max_heartrate: z.number().nullish(),
+      }),
+    )
+    .nullish(),
+});
+
+const kmOf = (metres: number | null | undefined) =>
+  metres ? Math.round(metres / 10) / 100 : null;
+const bpmOf = (bpm: number | null | undefined) =>
+  bpm ? Math.round(bpm) : null;
+
 /**
  * What the workouts depend on over there: the running LTHR intervals.icu
  * turns our percentages back into bpm with, and whether they go to a Huawei.
@@ -84,8 +111,8 @@ export async function watchAccount(
   key: string,
 ): Promise<{ watchLthr: number; everyStep: boolean }> {
   const [settings, { huawei_upload_workouts }] = await Promise.all([
-    call(key, "/sport-settings").then((r) => sportSettings.parse(r)),
-    call(key, "").then((r) => account.parse(r)),
+    call(key, "/athlete/0/sport-settings").then((r) => sportSettings.parse(r)),
+    call(key, "/athlete/0").then((r) => account.parse(r)),
   ]);
   const lthr = settings.find((s) => s.types.includes("Run"))?.lthr;
   if (!lthr) {
@@ -99,7 +126,7 @@ async function ownEvents(key: string) {
   const events = calendarEvents.parse(
     await call(
       key,
-      `/events?oldest=${today}&newest=${addDays(today, WATCH_DAYS - 1)}`,
+      `/athlete/0/events?oldest=${today}&newest=${addDays(today, WATCH_DAYS - 1)}`,
     ),
   );
   return events.filter((e) => e.external_id?.startsWith(WATCH_PREFIX));
@@ -107,7 +134,7 @@ async function ownEvents(key: string) {
 
 async function deleteEvents(key: string, ids: number[]) {
   if (ids.length === 0) return;
-  await call(key, "/events/bulk-delete", {
+  await call(key, "/athlete/0/events/bulk-delete", {
     method: "PUT",
     body: ids.map((id) => ({ id })),
   });
@@ -176,7 +203,7 @@ async function push(
   if (changed.length > 0) {
     await call(
       key,
-      "/events/bulk?upsert=true&upsertOnUid=false&updatePlanApplied=false",
+      "/athlete/0/events/bulk?upsert=true&upsertOnUid=false&updatePlanApplied=false",
       { method: "POST", body: changed },
     );
   }
@@ -219,64 +246,154 @@ export function queueWatchSync(userId: string) {
   after(() => syncWatch(userId));
 }
 
+/** How far back a logged run still gets its detail, and how many per read. */
+const DETAIL_DAYS = 35;
+const DETAILS_PER_READ = 10;
+
+/** One activity's zones and laps, for the session it was. */
+async function readDetail(
+  key: string,
+  run: { sessionId: string; activityId: string; long: boolean },
+): Promise<QueueOp> {
+  const a = activityDetail.parse(
+    await call(
+      key,
+      `/activity/${encodeURIComponent(run.activityId)}?intervals=true`,
+    ),
+  );
+  const drift =
+    a.decoupling == null ? null : Math.round(a.decoupling * 10) / 10;
+  const times = a.icu_hr_zone_times ?? [];
+  return {
+    kind: "run_detail",
+    sessionId: run.sessionId,
+    maxHr: bpmOf(a.max_heartrate),
+    // Drift only means something at a steady effort.
+    decouplingPct:
+      run.long && drift != null && Math.abs(drift) <= 50 ? drift : null,
+    watch: {
+      activityId: run.activityId,
+      zones: (a.icu_hr_zones ?? []).map((upToBpm, i) => ({
+        upToBpm,
+        seconds: times[i] ?? 0,
+      })),
+      laps: (a.icu_intervals ?? []).slice(0, 100).map((l) => ({
+        work: l.type !== "RECOVERY",
+        seconds: l.moving_time ?? 0,
+        km: kmOf(l.distance),
+        avgHr: bpmOf(l.average_heartrate),
+        maxHr: bpmOf(l.max_heartrate),
+      })),
+    },
+    loggedAt: new Date().toISOString(),
+  };
+}
+
 /**
- * The runs of the last week the watch recorded and the app has no figures
- * for. They go back to the client, which queues them like any other run:
- * `/api/sync` stays the only writer.
+ * What the watch recorded and the app lacks: the runs of the last week
+ * without figures and, where `run_detail` is on, the zones and laps of the
+ * ones already logged. It goes back to the client, which queues it like any
+ * other run: `/api/sync` stays the only writer.
  */
 export async function runsFromWatch(athlete: LoadedAthlete): Promise<QueueOp[]> {
   const db = createAdminClient();
   const today = todayIso();
   const from = addDays(today, 1 - WATCH_DAYS);
-  const [{ data: link }, { data: sessions, error }] = await Promise.all([
-    db
-      .from("watch_links")
-      .select("api_key")
-      .eq("user_id", athlete.userId)
-      .maybeSingle(),
+  const { data: link, error: linkError } = await db
+    .from("watch_links")
+    .select("api_key, run_detail")
+    .eq("user_id", athlete.userId)
+    .maybeSingle();
+  if (linkError) throw new Error(linkError.message);
+  if (!link) return [];
+
+  const oldest = link.run_detail ? addDays(today, 1 - DETAIL_DAYS) : from;
+  const [{ data, error }, recorded] = await Promise.all([
     db
       .from("sessions")
       .select(
-        "scheduled_on, status, run_logs(duration_seconds, distance_km, avg_hr, perceived_effort, notes)",
+        "id, slot_id, scheduled_on, session_type, status, run_logs(duration_seconds, distance_km, avg_hr, perceived_effort, notes, watch)",
       )
       .eq("user_id", athlete.userId)
       .in("session_type", ["run_quality", "run_long", "run_easy", "run_test"])
-      .not("slot_id", "is", null)
       .neq("status", "planned")
-      .gte("scheduled_on", from)
-      .lte("scheduled_on", today),
+      .gte("scheduled_on", oldest)
+      // A run done early is filed under a day still to come.
+      .lte("scheduled_on", addDays(today, WATCH_DAYS - 1)),
+    call(
+      link.api_key,
+      `/athlete/0/activities?oldest=${oldest}&newest=${today}`,
+    ).then((r) => activities.parse(r)),
   ]);
   if (error) throw new Error(error.message);
-  if (!link) return [];
+  const sessions = data ?? [];
 
-  const recorded = activities.parse(
-    await call(link.api_key, `/activities?oldest=${from}&newest=${today}`),
-  );
-  return recordedRuns({
+  const runs = recorded
+    .filter((a) => ["Run", "TrailRun", "VirtualRun"].includes(a.type ?? ""))
+    .map((a) => ({
+      id: a.id,
+      date: a.start_date_local.slice(0, 10),
+      seconds: a.moving_time ?? 0,
+      km: kmOf(a.distance),
+      avgHr: bpmOf(a.average_heartrate),
+      rpe: a.icu_rpe ?? null,
+    }));
+
+  const ops = recordedRuns({
     ctx: athlete.ctx,
     config: athlete.config,
-    activities: recorded
-      .filter((a) => ["Run", "TrailRun", "VirtualRun"].includes(a.type ?? ""))
-      .map((a) => ({
-        date: a.start_date_local.slice(0, 10),
-        seconds: a.moving_time ?? 0,
-        km: a.distance ? Math.round(a.distance / 10) / 100 : null,
-        avgHr: a.average_heartrate ? Math.round(a.average_heartrate) : null,
-        rpe: a.icu_rpe ?? null,
-      })),
+    activities: runs.filter((a) => a.date >= from),
     logged: new Map(
-      (sessions ?? []).map((s) => [
-        s.scheduled_on,
-        {
-          closed:
-            s.status !== "done" ||
-            (s.run_logs?.duration_seconds ??
-              s.run_logs?.distance_km ??
-              s.run_logs?.avg_hr) != null,
-          rpe: s.run_logs?.perceived_effort ?? null,
-          notes: s.run_logs?.notes ?? "",
-        },
-      ]),
+      sessions
+        .filter((s) => s.slot_id != null)
+        .map((s) => [
+          s.scheduled_on,
+          {
+            closed:
+              s.status !== "done" ||
+              (s.run_logs?.duration_seconds ??
+                s.run_logs?.distance_km ??
+                s.run_logs?.avg_hr) != null,
+            rpe: s.run_logs?.perceived_effort ?? null,
+            notes: s.run_logs?.notes ?? "",
+          },
+        ]),
     ),
   });
+  if (!link.run_detail) return ops;
+
+  const taken = new Set(
+    sessions.map((s) => (s.run_logs?.watch as RunWatch | null)?.activityId),
+  );
+  const pairs = pairRuns(
+    sessions
+      .filter((s) => s.run_logs && !s.run_logs.watch)
+      .map((s) => ({
+        sessionId: s.id,
+        scheduledOn: s.scheduled_on,
+        seconds: s.run_logs!.duration_seconds,
+        km: s.run_logs!.distance_km,
+      })),
+    runs.filter((a) => !taken.has(a.id)),
+  );
+  const long = new Set(
+    sessions.filter((s) => s.session_type === "run_long").map((s) => s.id),
+  );
+  // One that fails is asked for again the next time the app opens.
+  const details = await Promise.allSettled(
+    pairs
+      .slice(0, DETAILS_PER_READ)
+      .map((p) =>
+        readDetail(link.api_key, { ...p, long: long.has(p.sessionId) }),
+      ),
+  );
+  for (const d of details) {
+    if (d.status === "fulfilled") ops.push(d.value);
+    else {
+      console.error("[watch] reading a run's detail failed", {
+        message: d.reason instanceof Error ? d.reason.message : String(d.reason),
+      });
+    }
+  }
+  return ops;
 }

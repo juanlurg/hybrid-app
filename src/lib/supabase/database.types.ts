@@ -955,6 +955,7 @@ export type Database = {
           prescription: string
           session_id: string
           user_id: string
+          watch: Json | null
         }
         Insert: {
           avg_hr?: number | null
@@ -970,6 +971,7 @@ export type Database = {
           prescription?: string
           session_id: string
           user_id: string
+          watch?: Json | null
         }
         Update: {
           avg_hr?: number | null
@@ -985,6 +987,7 @@ export type Database = {
           prescription?: string
           session_id?: string
           user_id?: string
+          watch?: Json | null
         }
         Relationships: [
           {
@@ -1151,18 +1154,21 @@ export type Database = {
         Row: {
           api_key: string
           last_error: string | null
+          run_detail: boolean
           synced_at: string | null
           user_id: string
         }
         Insert: {
           api_key: string
           last_error?: string | null
+          run_detail?: boolean
           synced_at?: string | null
           user_id: string
         }
         Update: {
           api_key?: string
           last_error?: string | null
+          run_detail?: boolean
           synced_at?: string | null
           user_id?: string
         }

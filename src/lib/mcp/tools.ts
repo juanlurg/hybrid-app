@@ -16,6 +16,8 @@ import {
   type IsoDate,
 } from "@/lib/domain/calendar";
 import { phaseSpans } from "@/lib/domain/plan";
+import type { RunWatch } from "@/lib/domain/watch";
+import { formatPace } from "@/lib/engine/run";
 import type { Json } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/server";
 
@@ -97,6 +99,8 @@ function compact<T extends Record<string, unknown>>(row: T): Partial<T> {
   ) as Partial<T>;
 }
 
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
 export const MCP_TOOLS: McpTool[] = [
   tool({
     name: "list_athletes",
@@ -174,7 +178,7 @@ export const MCP_TOOLS: McpTool[] = [
     name: "get_sessions",
     title: "Sesiones: plan frente a hecho",
     description:
-      `Día a día entre dos fechas: qué tocaba según el plan y qué se hizo — series (kg, reps, RIR, segundos, si quedó por debajo del rango), carreras (duración, distancia, pulso, desacople, RPE, notas), movilidad, eventos del motor (subidas, regresiones, descargas) y mediciones. Por defecto, las 4 últimas semanas; como mucho ${MAX_SESSION_DAYS} días por llamada.`,
+      `Día a día entre dos fechas: qué tocaba según el plan y qué se hizo — series (kg, reps, RIR, segundos, si quedó por debajo del rango), carreras (duración, distancia, pulso, desacople, RPE, notas y, del reloj, minutos en cada zona de pulso — cada una con su techo en ppm — y vueltas o series con ritmo y pulso), movilidad, eventos del motor (subidas, regresiones, descargas) y mediciones. Por defecto, las 4 últimas semanas; como mucho ${MAX_SESSION_DAYS} días por llamada.`,
     input: z.object({
       athlete: athleteArg,
       from: isoDate.optional().describe("Primer día, YYYY-MM-DD."),
@@ -264,6 +268,7 @@ export const MCP_TOOLS: McpTool[] = [
           );
         }
         const run = (runsRes.data ?? []).find((r) => r.session_id === s.id);
+        const watch = run?.watch as RunWatch | null | undefined;
         return compact({
           title: s.title,
           type: s.session_type,
@@ -283,6 +288,19 @@ export const MCP_TOOLS: McpTool[] = [
                 maxHr: run.max_hr,
                 decouplingPct: run.decoupling_pct,
                 zone: run.dominant_zone,
+                zones: watch?.zones
+                  .filter((z) => z.seconds > 0)
+                  .map((z) => ({ upToBpm: z.upToBpm, minutes: round1(z.seconds / 60) })),
+                laps: watch?.laps.map((l) =>
+                  compact({
+                    type: l.work ? "work" : "recovery",
+                    minutes: round1(l.seconds / 60),
+                    km: l.km,
+                    pace: l.km ? `${formatPace(Math.round(l.seconds / l.km))}/km` : null,
+                    avgHr: l.avgHr,
+                    maxHr: l.maxHr,
+                  }),
+                ),
                 rpe: run.perceived_effort,
                 notes: run.notes,
               })

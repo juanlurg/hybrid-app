@@ -126,4 +126,33 @@ export const syncRequestSchema = z.object({
     .max(60)
     .optional()
     .default([]),
+  runDetails: z
+    .array(
+      z.object({
+        sessionId: z.string().uuid(),
+        maxHr: z.number().int().min(0).max(250).nullable(),
+        decouplingPct: z.number().min(-50).max(50).nullable(),
+        watch: z.object({
+          activityId: z.string().max(40),
+          zones: z
+            .array(z.object({ upToBpm: z.number(), seconds: z.number() }))
+            .max(12),
+          laps: z
+            .array(
+              z.object({
+                work: z.boolean(),
+                seconds: z.number(),
+                km: z.number().nullable(),
+                avgHr: z.number().nullable(),
+                maxHr: z.number().nullable(),
+              }),
+            )
+            .max(100),
+        }),
+        opKey: z.string().max(200),
+      }),
+    )
+    .max(60)
+    .optional()
+    .default([]),
 });

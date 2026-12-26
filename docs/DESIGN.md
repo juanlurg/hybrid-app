@@ -172,6 +172,12 @@ recorded runs of the last 7 days that fall on a planned one still without
 figures, and it queues them as the same `run_log` "Marcar hecha" writes.
 A run with figures or a skipped day is never touched.
 
+Where `watch_links.run_detail` is on, the same read brings each logged run of
+the last 35 days its time in zone and laps (`run_logs.watch`), max pulse and,
+on a long run, the drift nobody typed. `pairRuns` finds the activity by its
+figures, not its date, so a run moved inside its week gets them too. It
+travels as a `run_detail` op; `get_sessions` is what shows it.
+
 ## Non-negotiables
 
 1. **Only the engine invents weights.** UI reads `ResolvedExercise.weightKg`.
