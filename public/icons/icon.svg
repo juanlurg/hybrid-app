@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <rect width="512" height="512" fill="#1e1236"/>
-  <!-- The B, in blocks: the stem is the paper, the bowls are the two sports. -->
-  <g transform="translate(-18 0)">
-  <rect x="132" y="108" width="84" height="296" rx="22" fill="#ffffff"/>
-  <path d="M244 108h82a66 66 0 0 1 0 132h-82a16 16 0 0 1-16-16V124a16 16 0 0 1 16-16z" fill="#ffc01e"/>
-  <path d="M244 256h98a74 74 0 0 1 0 148h-98a16 16 0 0 1-16-16V272a16 16 0 0 1 16-16z" fill="#8f9dff"/>
+  <!-- A dumbbell in blocks: the bar is the paper, each plate a kind of day. -->
+  <g transform="rotate(-45 256 256)">
+  <rect x="52" y="232" width="34" height="48" rx="14" fill="#ffffff"/>
+  <rect x="94" y="168" width="58" height="176" rx="20" fill="#ff9cc7"/>
+  <rect x="160" y="112" width="72" height="288" rx="24" fill="#ffc01e"/>
+  <rect x="240" y="232" width="32" height="48" fill="#ffffff"/>
+  <rect x="280" y="112" width="72" height="288" rx="24" fill="#8f9dff"/>
+  <rect x="360" y="168" width="58" height="176" rx="20" fill="#58c79d"/>
+  <rect x="426" y="232" width="34" height="48" rx="14" fill="#ffffff"/>
   </g>
 </svg>
