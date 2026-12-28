@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/cn";
-import { Card } from "@/components/ui/kit";
+import { Card } from "@/components/ui/legacy-kit";
 import {
   applyProposal,
   discardProposal,

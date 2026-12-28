@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 
-import { SectionLabel } from "@/components/ui/kit";
+import { SectionLabel } from "@/components/ui/legacy-kit";
 import { cn } from "@/lib/cn";
 import { enqueueAndFlush } from "@/lib/offline/syncer";
 import type { SessionType } from "@/lib/domain/plan";

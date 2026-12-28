@@ -9,7 +9,7 @@ import {
   Row,
   RowStack,
   ScreenHeader,
-} from "@/components/ui/kit";
+} from "@/components/ui/legacy-kit";
 import {
   daysBetween,
   formatDayLong,

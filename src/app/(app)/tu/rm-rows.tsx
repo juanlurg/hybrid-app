@@ -3,8 +3,8 @@
 import { Minus, Plus, Snowflake } from "lucide-react";
 import { useState, useTransition } from "react";
 
-import { TONE } from "@/components/day-accents";
-import { Row, RowStack, RuleNote, SectionLabel } from "@/components/ui/kit";
+import { TONE } from "@/components/ui/legacy-accents";
+import { Row, RowStack, RuleNote, SectionLabel } from "@/components/ui/legacy-kit";
 import { adjustLiftRm } from "@/lib/actions/program";
 import { formatWeight } from "@/lib/engine";
 import { cn } from "@/lib/cn";

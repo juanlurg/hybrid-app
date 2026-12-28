@@ -14,8 +14,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
-import { Card, Note, SessionRow, fitFontSize } from "@/components/ui/kit";
-import { TONE } from "@/components/day-accents";
+import { Card, Note, SessionRow, fitFontSize } from "@/components/ui/legacy-kit";
+import { TONE } from "@/components/ui/legacy-accents";
 import { PlateBar, perSideLabel } from "@/components/plate-bar";
 import { RestBar, useRestTimer, useWakeLock } from "@/components/session/rest-timer";
 import {

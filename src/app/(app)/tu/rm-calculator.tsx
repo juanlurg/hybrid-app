@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { RetestButton } from "@/components/retest-button";
-import { Chip, HeroNumber, Stepper } from "@/components/ui/kit";
+import { Chip, HeroNumber, Stepper } from "@/components/ui/legacy-kit";
 import {
   EPLEY_MAX_REPS,
   epley1RM,

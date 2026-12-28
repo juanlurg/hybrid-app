@@ -12,8 +12,8 @@ import {
   SectionLabel,
   Segmented,
   TopBar,
-} from "@/components/ui/kit";
-import { TONE } from "@/components/day-accents";
+} from "@/components/ui/legacy-kit";
+import { TONE } from "@/components/ui/legacy-accents";
 import { useRestTimer } from "@/components/session/rest-timer";
 import { enqueueAndFlush } from "@/lib/offline/syncer";
 import { cn } from "@/lib/cn";

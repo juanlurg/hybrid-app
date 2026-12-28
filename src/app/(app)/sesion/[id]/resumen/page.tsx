@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { TONE } from "@/components/day-accents";
+import { TONE } from "@/components/ui/legacy-accents";
 import {
   Callout,
   Card,
@@ -14,7 +14,7 @@ import {
   RuleNote,
   SectionLabel,
   TopBar,
-} from "@/components/ui/kit";
+} from "@/components/ui/legacy-kit";
 import { requireAthlete } from "@/lib/data/athlete";
 import { formatDayShort } from "@/lib/domain/calendar";
 import {

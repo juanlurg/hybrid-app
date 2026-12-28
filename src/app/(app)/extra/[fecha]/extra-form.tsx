@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { Chip, SectionLabel } from "@/components/ui/kit";
+import { Chip, SectionLabel } from "@/components/ui/legacy-kit";
 import { cn } from "@/lib/cn";
 import type { ExtraType } from "@/lib/offline/queue";
 import { enqueueAndFlush } from "@/lib/offline/syncer";

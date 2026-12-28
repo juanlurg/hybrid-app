@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { TONE } from "@/components/day-accents";
+import { TONE } from "@/components/ui/legacy-accents";
 import {
   isIOS,
   isStandalone,
@@ -26,7 +26,7 @@ import {
   SectionLabel,
   Stepper,
   Toggle,
-} from "@/components/ui/kit";
+} from "@/components/ui/legacy-kit";
 import { signOut } from "@/lib/actions/auth";
 import { activateProgram } from "@/lib/actions/onboarding";
 import { shiftProgram } from "@/lib/actions/program";

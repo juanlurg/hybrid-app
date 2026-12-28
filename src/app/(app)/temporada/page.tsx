@@ -4,8 +4,8 @@ import {
   cellColour,
   STATUS_LABEL,
   statusTone,
-} from "@/components/day-accents";
-import { Footnote, Row, RowStack } from "@/components/ui/kit";
+} from "@/components/ui/legacy-accents";
+import { Footnote, Row, RowStack } from "@/components/ui/legacy-kit";
 import { requireAthlete } from "@/lib/data/athlete";
 import {
   addDays,

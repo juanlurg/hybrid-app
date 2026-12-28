@@ -13,7 +13,7 @@ import {
   ScreenHeader,
   SectionLabel,
   TopBar,
-} from "@/components/ui/kit";
+} from "@/components/ui/legacy-kit";
 import {
   discardGeneratedProgram,
   rebuildProgram,

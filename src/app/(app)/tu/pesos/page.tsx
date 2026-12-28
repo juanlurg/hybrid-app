@@ -15,8 +15,8 @@ import {
   type RegressionRule,
 } from "@/lib/engine";
 import { createClient } from "@/lib/supabase/server";
-import { accentFor, TONE } from "@/components/day-accents";
-import { Card, Fold, Row, RowStack, SectionLabel, TopBar } from "@/components/ui/kit";
+import { accentFor, TONE } from "@/components/ui/legacy-accents";
+import { Card, Fold, Row, RowStack, SectionLabel, TopBar } from "@/components/ui/legacy-kit";
 import { cn } from "@/lib/cn";
 
 import { LiftPicker } from "./lift-picker";

@@ -1,4 +1,4 @@
-import { TopBar } from "@/components/ui/kit";
+import { TopBar } from "@/components/ui/legacy-kit";
 import { requireAthlete } from "@/lib/data/athlete";
 import { createClient } from "@/lib/supabase/server";
 import { daysBetween, todayIso } from "@/lib/domain/calendar";

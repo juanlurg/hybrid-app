@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
-import { Chip } from "@/components/ui/kit";
+import { Chip } from "@/components/ui/legacy-kit";
 import { cn } from "@/lib/cn";
 
 export interface LiftOption {

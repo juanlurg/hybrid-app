@@ -26,7 +26,7 @@ import {
   SectionLabel,
   Stepper,
   TopBar,
-} from "@/components/ui/kit";
+} from "@/components/ui/legacy-kit";
 import { DayIcon } from "@/components/day-icon";
 import { cn } from "@/lib/cn";
 import { DAY_INITIALS } from "@/lib/domain/calendar";

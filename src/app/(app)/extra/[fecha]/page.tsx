@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { Card, SectionLabel, TopBar } from "@/components/ui/kit";
+import { Card, SectionLabel, TopBar } from "@/components/ui/legacy-kit";
 import { requireAthlete } from "@/lib/data/athlete";
 import {
   addDays,

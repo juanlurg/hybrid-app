@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
-import { Segmented } from "@/components/ui/kit";
+import { Segmented } from "@/components/ui/legacy-kit";
 
 const TABS = [
   { value: "constancia", label: "Constancia" },

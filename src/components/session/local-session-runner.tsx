@@ -10,7 +10,7 @@ import {
   RowStack,
   ScreenHeader,
   StatGrid,
-} from "@/components/ui/kit";
+} from "@/components/ui/legacy-kit";
 import type { ExerciseHistory } from "@/lib/data/history";
 import {
   liftStateFrom,

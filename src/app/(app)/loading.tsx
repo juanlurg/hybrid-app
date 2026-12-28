@@ -1,3 +1,5 @@
+import { Screen } from "@/components/ui/kit";
+
 /**
  * Suspense boundary for every app screen. Its existence is what makes
  * navigation feel instant: without a loading file, a dynamic route is
@@ -6,26 +8,15 @@
  */
 export default function Loading() {
   return (
-    <div className="flex min-h-0 flex-1 animate-pulse flex-col" aria-busy>
-      <div className="flex-none px-5 pt-6 pb-4">
-        <div className="h-2.5 w-24 rounded-full bg-quiet" />
-        <div className="mt-3 h-8 w-44 rounded-sm bg-quiet" />
-      </div>
-      <div className="mx-5 flex flex-col gap-0.5 rounded-2xl bg-surface p-1.5 shadow-card">
-        {Array.from({ length: 7 }, (_, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-3 rounded-lg p-2.5"
-          >
-            <div className="h-9 w-9 flex-none rounded-md bg-soft" />
-            <div className="min-w-0 flex-1">
-              <div className="h-3 w-32 rounded-sm bg-soft" />
-              <div className="mt-2 h-2.5 w-48 rounded-sm bg-soft" />
-            </div>
-            <div className="h-3 w-10 flex-none rounded-sm bg-soft" />
-          </div>
+    <Screen>
+      <div className="k-ink h-15 bg-field" />
+      <div className="column animate-pulse pt-7" aria-busy>
+        <div className="h-4 w-32 rounded-sm bg-well" />
+        <div className="mt-4 h-12 w-56 rounded-md bg-well" />
+        {Array.from({ length: 5 }, (_, i) => (
+          <div key={i} className="mt-4 h-11 rounded-md bg-well" />
         ))}
       </div>
-    </div>
+    </Screen>
   );
 }

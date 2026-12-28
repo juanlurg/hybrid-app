@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { DayIcon } from "@/components/day-icon";
-import { Chip, Row, RowStack, SessionRow } from "@/components/ui/kit";
+import { Chip, Row, RowStack, SessionRow } from "@/components/ui/legacy-kit";
 import { cn } from "@/lib/cn";
 import type { SessionGroup, SessionStatus, SessionType } from "@/lib/domain/plan";
 

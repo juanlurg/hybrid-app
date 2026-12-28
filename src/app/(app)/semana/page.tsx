@@ -21,9 +21,9 @@ import {
   type IsoDate,
 } from "@/lib/domain/calendar";
 import { isDeloadWeek, waveFactor, weekInCycle } from "@/lib/engine";
-import { Footnote, SectionLabel } from "@/components/ui/kit";
+import { Footnote, SectionLabel } from "@/components/ui/legacy-kit";
 import { DayIcon } from "@/components/day-icon";
-import { STATUS_LABEL } from "@/components/day-accents";
+import { STATUS_LABEL } from "@/components/ui/legacy-accents";
 import { cn } from "@/lib/cn";
 
 import { PhaseBar, type PhaseInfo } from "./phase-bar";
