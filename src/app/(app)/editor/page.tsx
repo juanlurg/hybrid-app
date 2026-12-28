@@ -57,6 +57,8 @@ export default async function EditorPage({
   searchParams: Promise<{
     fase?: string | string[];
     sesion?: string | string[];
+    /** "temporada" when it was opened there: that is where back goes. */
+    desde?: string | string[];
   }>;
 }) {
   const athlete = await requireAthlete();
@@ -73,9 +75,9 @@ export default async function EditorPage({
   const phaseWeek = isCurrentPhase ? placement.week : 1;
   const phaseConfig = phaseEngineConfig(config, phase);
   const scope = scopeOf(phase, today);
-  const weekHref = isCurrentPhase
-    ? "/editor"
-    : `/editor?fase=${encodeURIComponent(phase.key)}`;
+  const fromSeason = one(params.desde) === "temporada";
+  const hrefOf = (key: string) =>
+    `/editor?fase=${encodeURIComponent(key)}${fromSeason ? "&desde=temporada" : ""}`;
 
   const slots = ctx.slots.filter((s) => s.phase_id === phase.id);
   const dayOf = (slotId: string) =>
@@ -115,7 +117,7 @@ export default async function EditorPage({
             ? `Cada ${days.join(" y ")}. ${scope}.`
             : `Sin día en la semana. ${scope}.`
         }
-        backHref={weekHref}
+        backHref={hrefOf(phase.key)}
         exercises={exercisesOf(open.id).map((row) => ({
           row,
           weightLabel: resolveExercise(
@@ -191,7 +193,6 @@ export default async function EditorPage({
             : group === "mobility"
               ? "20′"
               : "",
-      count: rows.length,
       days: dayOf(s.id),
     };
   });
@@ -217,8 +218,9 @@ export default async function EditorPage({
       key={phase.id}
       phase={{ id: phase.id, name: phase.name }}
       scope={scope}
+      backHref={fromSeason ? "/temporada" : "/semana"}
       phases={ctx.phases.map((p) => ({
-        key: p.key,
+        href: hrefOf(p.key),
         name: p.name,
         dates: `${formatDayShort(p.starts_on as IsoDate)} a ${formatDayShort(
           dateForPhaseDay({ startsOn: p.starts_on as IsoDate }, p.weeks, 6),
@@ -227,7 +229,7 @@ export default async function EditorPage({
         current: p.id === placement.phase.id,
       }))}
       sessions={sessions}
-      sessionHref={`/editor?fase=${encodeURIComponent(phase.key)}&sesion=`}
+      sessionHref={`${hrefOf(phase.key)}&sesion=`}
       warnings={warnings}
       cycle={{
         scope:

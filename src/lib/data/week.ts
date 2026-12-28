@@ -1,9 +1,11 @@
 import "server-only";
 
 import { weekContext, type LoadedAthlete } from "@/lib/data/athlete";
+import { liftsBefore } from "@/lib/data/lifts-before";
 import { addDays, dateForPhaseDay, type IsoDate } from "@/lib/domain/calendar";
 import {
   asTrained,
+  resolveDay,
   resolveWeek,
   type PhaseRow,
   type ResolvedDay,
@@ -67,8 +69,23 @@ export async function loadWeek(
       .in("performed_on", dates),
   ]);
 
-  const opts = { ctx, config, phase, week, absoluteWeek };
-  const days = resolveWeek({ ...opts, ctx: asTrained(opts, sessions ?? []) });
+  const base = { ctx, config, phase, week, absoluteWeek };
+  const opts = { ...base, ctx: asTrained(base, sessions ?? []) };
+  const days = resolveWeek(opts);
+
+  // A session under way keeps the weights it opened with.
+  for (const s of sessions ?? []) {
+    const i = days.findIndex(
+      (d) => d.date === s.scheduled_on && d.slot?.id === s.slot_id,
+    );
+    if (s.status !== "in_progress" || i === -1) continue;
+    const { data: events } = await supabase
+      .from("engine_events")
+      .select("lift_id, dedup_key, created_at, kind, payload")
+      .eq("session_id", s.id);
+    const lifts = liftsBefore(ctx.lifts, events ?? []);
+    days[i] = resolveDay({ ...opts, ctx: { ...opts.ctx, lifts } }, i);
+  }
 
   return {
     phase,

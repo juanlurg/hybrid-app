@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { loadMobility } from "@/app/(app)/movilidad/load-block";
 import { DayActions } from "@/components/day/day-actions";
 import { DayExtras, DayNotes } from "@/components/day/day-notes";
+import { StateMark } from "@/components/day/day-band";
 import type { DayProps } from "@/components/day/day-screen";
 import { ExerciseDetails } from "@/components/day/exercise-details";
 import { HistoryWriter } from "@/components/session/history-writer";
@@ -56,7 +57,7 @@ function plannedLine(e: ResolvedExercise): Line {
 async function liftedLines(
   athlete: LoadedAthlete,
   { day, session }: WeekDay,
-): Promise<Line[]> {
+): Promise<{ lines: Line[]; sets: number }> {
   const supabase = await createClient();
   const { data: logs } = await supabase
     .from("set_logs")
@@ -70,7 +71,7 @@ async function liftedLines(
     const key = `${l.program_exercise_id} ${l.exercise_name}`;
     lines.set(key, [...(lines.get(key) ?? []), l]);
   }
-  return [...lines].map(([key, sets]) => {
+  const lifted = [...lines].map(([key, sets]) => {
     const row = athlete.ctx.exercises.find((e) => e.id === sets[0].program_exercise_id);
     const loads = sets.flatMap((s) => (s.weight_kg == null ? [] : [Number(s.weight_kg)]));
     const weightKg = loads.length > 0 ? Math.max(...loads) : null;
@@ -86,9 +87,13 @@ async function liftedLines(
       exercise: day.exercises.find((e) => e.id === row?.id) ?? null,
     };
   });
+  return { lines: lifted, sets: logs?.length ?? 0 };
 }
 
-/** Pre-season work files under its real date, where no plan day looks. */
+/**
+ * Work outside the season files under its real date, where no plan day looks.
+ * What the previewed day itself holds, months ago, says nothing of today.
+ */
 async function trainedToday(athlete: LoadedAthlete, item: WeekDay): Promise<WeekDay> {
   const supabase = await createClient();
   const { data } = await supabase
@@ -98,7 +103,7 @@ async function trainedToday(athlete: LoadedAthlete, item: WeekDay): Promise<Week
     .eq("scheduled_on", athlete.today)
     .eq("slot_id", item.day.slot!.id)
     .maybeSingle();
-  if (!data) return item;
+  if (!data) return { ...item, session: null, state: "planned" };
   return {
     ...item,
     session: { id: data.id, status: data.status, durationSeconds: data.duration_seconds },
@@ -127,16 +132,17 @@ export async function StrengthDay(props: DayProps) {
   const closed = state === "done" || state === "partial";
   const now = isToday || outOfSeason;
 
-  const [history, lifted, warm] = await Promise.all([
+  const [history, logged, warm] = await Promise.all([
     loadExerciseHistory(
       await createClient(),
       athlete.userId,
       exercises,
       day.exercises.map((e) => e.id),
     ),
-    closed ? liftedLines(athlete, item) : [],
+    closed || state === "in_progress" ? liftedLines(athlete, item) : null,
     now && !closed ? activationDone(athlete) : false,
   ]);
+  const lifted = closed && logged ? logged.lines : [];
   const lines = lifted.length > 0 ? lifted : day.exercises.map(plannedLine);
   const basics = lines.filter((l) => l.isPrimary);
   const rest = groupSupersets(
@@ -184,11 +190,23 @@ export async function StrengthDay(props: DayProps) {
             .filter(Boolean)
             .join(" · ")}
           under={
-            closed ? (
+            logged ? (
               <span className="num flex items-center gap-2 text-name text-on">
-                <Check aria-hidden size={22} strokeWidth={3.5} />
-                {state === "done" ? "Hecha" : "Hecha en parte"}
-                {minutes ? ` · ${minutes}′` : ""}
+                <StateMark state={state} size={22} />
+                {[
+                  state === "done"
+                    ? "Hecha"
+                    : closed
+                      ? "Hecha en parte"
+                      : "A medias",
+                  closed && minutes ? `${minutes}′` : null,
+                  // None here means they are still on the device.
+                  state !== "done" && logged.sets > 0
+                    ? `${logged.sets} de ${day.totalSets} series`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             ) : null
           }

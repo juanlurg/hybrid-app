@@ -71,12 +71,6 @@ export function startOfWeek(iso: IsoDate): IsoDate {
   return addDays(iso, -dayIndexOf(iso));
 }
 
-/** True when both dates fall inside one Monday-to-Sunday week — the
-    window in which a missed day can still be trained late. */
-export function sameWeek(a: IsoDate, b: IsoDate): boolean {
-  return startOfWeek(a) === startOfWeek(b);
-}
-
 export function todayIso(): IsoDate {
   return toIsoDate(new Date());
 }
@@ -161,11 +155,6 @@ export function dateForPhaseDay(
   dayIndex: number,
 ): IsoDate {
   return addDays(phase.startsOn, (week - 1) * 7 + dayIndex);
-}
-
-/** Last day (inclusive) of a phase. */
-export function phaseEnd(phase: PhaseSpan): IsoDate {
-  return addDays(phase.startsOn, phase.weeks * 7 - 1);
 }
 
 /**

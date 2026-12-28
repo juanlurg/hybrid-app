@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { ChevronRight } from "lucide-react";
 
 import { Chip, Cta, Figure, Problem, Row } from "@/components/ui/kit";
 import { Sheet } from "@/components/ui/sheet";
 import { Toast } from "@/components/ui/toast";
-import { adjustLiftRm, recordMeasurement } from "@/lib/actions/program";
+import { setLiftRm } from "@/lib/actions/profile";
+import { recordMeasurement } from "@/lib/actions/program";
 import {
   EPLEY_MAX_REPS,
   epley1RM,
@@ -60,14 +62,13 @@ export function RmList({
   const lift = lifts.find((l) => l.id === openId) ?? null;
 
   function saved(target: RmLift, rmKg: number, undoable: boolean) {
-    const backKg = round2(target.e1rmKg - rmKg);
     setOpenId(null);
     setToast({
       message: `${target.name}: RM ${formatWeight(rmKg)} kg`,
       undo: undoable
         ? async () => {
             setToast(null);
-            const problem = await attempt(() => adjustLiftRm(target.id, backKg));
+            const problem = await attempt(() => setLiftRm(target.id, target.e1rmKg));
             setToast({
               message:
                 problem ?? `${target.name} vuelve a ${formatWeight(target.e1rmKg)} kg`,
@@ -99,7 +100,15 @@ export function RmList({
                 </span>
               ) : null}
             </span>
-            <Figure value={formatWeight(l.e1rmKg)} unit="kg" />
+            <span className="flex flex-none items-center gap-2">
+              <Figure value={formatWeight(l.e1rmKg)} unit="kg" />
+              <ChevronRight
+                aria-hidden
+                size={20}
+                strokeWidth={2.5}
+                className="-mr-1 text-mut"
+              />
+            </span>
           </button>
         ))}
       </div>
@@ -163,7 +172,7 @@ function RmSheet({
   const [reps, setReps] = useState(lift.lastSet?.reps ?? 5);
   const [rir, setRir] = useState(Math.min(3, lift.lastSet?.rir ?? 0));
 
-  // The same floor and step `adjustLiftRm` lands on.
+  // A new RM lands on the step; the one it had stays as it was typed.
   const settleRm = (kg: number) => Math.max(barKg, roundToStep(kg, stepKg));
   const settleWeight = (kg: number) => Math.max(stepKg, roundToStep(kg, stepKg));
   const settleReps = (n: number) =>
@@ -175,7 +184,7 @@ function RmSheet({
     stepKg,
   );
   const deltaKg = round2(estimateKg - lift.e1rmKg);
-  const nextKg = settleRm(rmKg);
+  const nextKg = rmKg === lift.e1rmKg ? rmKg : settleRm(rmKg);
   // A re-test at the same RM still says something while a miss is open.
   const missed = lift.heldAtKg != null || lift.cut != null;
 
@@ -190,7 +199,7 @@ function RmSheet({
 
   const adjust = () =>
     save(
-      () => adjustLiftRm(lift.id, round2(nextKg - lift.e1rmKg)),
+      () => setLiftRm(lift.id, nextKg),
       () => onSaved(nextKg, true),
     );
 

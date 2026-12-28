@@ -3,8 +3,8 @@
 import { linkClass } from "@/components/ui/kit";
 import { cn } from "@/lib/cn";
 import { weightLabelFor, type ResolvedExercise } from "@/lib/domain/plan";
-import type { RegressionOutcome } from "@/lib/engine";
-import { formatWeight } from "@/lib/engine";
+import type { EngineConfig, RegressionOutcome } from "@/lib/engine";
+import { formatWeight, regressionLadder } from "@/lib/engine";
 
 import type { SetEntry } from "./steps";
 
@@ -14,6 +14,16 @@ export function missText(outcome: RegressionOutcome): string {
   return outcome.action === "hold"
     ? `Se repite ${formatWeight(outcome.lift.holdAtKg ?? 0)} kg la próxima vez`
     : `La RM baja un ${Math.round(outcome.penaltyApplied * 100)} %`;
+}
+
+/** The same, with what the next miss would cost while it still costs nothing. */
+function missWarning(outcome: RegressionOutcome, config: EngineConfig): string {
+  const next = regressionLadder(config.regressionRule)[
+    Math.min(outcome.lift.failCount, 2)
+  ];
+  return outcome.action === "hold" && next > 0
+    ? `${missText(outcome)}. Otro fallo y la RM baja un ${Math.round(next * 100)} %.`
+    : missText(outcome);
 }
 
 /**
@@ -26,6 +36,7 @@ export function AfterSet({
   entry,
   miss,
   ask,
+  config,
   onCorrect,
   onUndo,
   onRir,
@@ -36,17 +47,20 @@ export function AfterSet({
   miss: RegressionOutcome | null;
   /** The exercise that has just been finished, and the RIR noted for it. */
   ask: { exercise: ResolvedExercise; rir: number | null } | null;
+  config: EngineConfig;
   onCorrect: () => void;
   onUndo: () => void;
   onRir: (rir: number) => void;
 }) {
   const timed = exercise.effort === "seconds";
+  const tied = exercise.supersetGroup != null;
   const unit = timed ? "″" : entry.value === 1 ? " rep" : " reps";
   return (
     <>
       <div className="flex min-h-11 items-center justify-between gap-3 pt-2 [@media(max-height:700px)]:pt-0">
-        <p className="num min-w-0 truncate text-note font-semibold">
-          {`Serie ${setIndex + 1}: ${entry.value}${unit}`}
+        <p className="num min-w-0 text-note font-semibold">
+          {/* A superset closes several at once: each goes by its name. */}
+          {`${tied ? exercise.name : `Serie ${setIndex + 1}`}: ${entry.value}${unit}`}
           {entry.weightKg
             ? ` con ${weightLabelFor(exercise.loadMode, entry.weightKg)}`
             : ""}
@@ -58,7 +72,7 @@ export function AfterSet({
 
       {miss ? (
         <div className="flex items-center justify-between gap-3 border-y-[3px] border-on py-1">
-          <p className="num min-w-0 text-note font-bold">{missText(miss)}</p>
+          <p className="num min-w-0 text-note font-bold">{missWarning(miss, config)}</p>
           <button type="button" onClick={onUndo} className={linkClass("flex-none")}>
             Deshacer
           </button>
@@ -68,7 +82,7 @@ export function AfterSet({
       {ask ? (
         <fieldset className="pt-3 [@media(max-height:700px)]:pt-1.5">
           <legend className="float-left w-full text-name">
-            {ask.exercise === exercise ? "¿C" : `${ask.exercise.name}: ¿c`}
+            {tied ? `${ask.exercise.name}: ¿c` : "¿C"}
             {ask.exercise.effort === "seconds"
               ? "uántos segundos te quedaban?"
               : "uántas te quedaban?"}

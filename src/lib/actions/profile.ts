@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { loadAthlete } from "@/lib/data/athlete";
+import { formatWeight } from "@/lib/engine";
 import { createClient, getUser } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -55,6 +56,39 @@ export async function updateProfile(patch: ProfileUpdate): Promise<Result> {
     console.error("[profile] save failed", { message: error.message });
     return { ok: false, error: "No se ha podido guardar. Inténtalo otra vez." };
   }
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** The RM of a lift, set by hand to exactly what is asked. */
+export async function setLiftRm(liftId: string, rmKg: number): Promise<Result> {
+  const athlete = await loadAthlete();
+  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
+  const lift = athlete.ctx.lifts.find((l) => l.id === liftId);
+  if (!lift || !(rmKg > 0)) {
+    return { ok: false, error: "No se ha podido guardar. Inténtalo otra vez." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("lifts")
+    .update({ e1rm_kg: rmKg })
+    .eq("id", liftId);
+  if (error) {
+    console.error("[profile] rm save failed", { message: error.message });
+    return { ok: false, error: "No se ha podido guardar. Inténtalo otra vez." };
+  }
+
+  await supabase.from("engine_events").insert({
+    user_id: athlete.userId,
+    program_id: athlete.ctx.program.id,
+    lift_id: liftId,
+    week: athlete.placement.absoluteWeek,
+    kind: "manual_rm",
+    title: `${lift.name} · RM ajustada a mano`,
+    detail: `${formatWeight(Number(lift.e1rm_kg))} kg → ${formatWeight(rmKg)} kg. Los pesos futuros se recalculan; los ya registrados no cambian.`,
+  });
 
   revalidatePath("/", "layout");
   return { ok: true };

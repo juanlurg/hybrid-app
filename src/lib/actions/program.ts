@@ -150,8 +150,9 @@ export async function deleteExercise(exerciseId: string): Promise<Result> {
 
 /**
  * Put a row back exactly as it was — the undo of a change, a swap or a
- * delete. Deleting it cut its logged sets loose (`on delete set null`), and
- * the same id does not bring them back, so they are tied again by name.
+ * delete, the coach's included. Deleting it cut its logged sets loose (`on
+ * delete set null`), and the same id does not bring them back, so they are
+ * tied again by name.
  */
 export async function restoreExercise(row: ProgramExerciseRow): Promise<Result> {
   const athlete = await guard();
@@ -166,20 +167,18 @@ export async function restoreExercise(row: ProgramExerciseRow): Promise<Result> 
     .upsert(row, { onConflict: "id" });
   if (error) return saveFailed(error);
 
-  if (!athlete.ctx.exercises.some((e) => e.id === row.id)) {
-    const { data: sessions } = await supabase
-      .from("sessions")
-      .select("id")
-      .eq("user_id", athlete.userId)
-      .eq("slot_id", row.slot_id);
-    await supabase
-      .from("set_logs")
-      .update({ program_exercise_id: row.id })
-      .eq("user_id", athlete.userId)
-      .is("program_exercise_id", null)
-      .eq("exercise_name", row.name)
-      .in("session_id", (sessions ?? []).map((s) => s.id));
-  }
+  const { data: sessions } = await supabase
+    .from("sessions")
+    .select("id")
+    .eq("user_id", athlete.userId)
+    .eq("slot_id", row.slot_id);
+  await supabase
+    .from("set_logs")
+    .update({ program_exercise_id: row.id })
+    .eq("user_id", athlete.userId)
+    .is("program_exercise_id", null)
+    .eq("exercise_name", row.name)
+    .in("session_id", (sessions ?? []).map((s) => s.id));
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -414,42 +413,6 @@ export async function setWaveStep(
         .update({ wave })
         .eq("id", athlete.ctx.program.id);
   if (error) return saveFailed(error);
-  revalidatePath("/", "layout");
-  return { ok: true };
-}
-
-/** Manual RM correction from the Programa screen. */
-export async function adjustLiftRm(
-  liftId: string,
-  deltaKg: number,
-): Promise<Result> {
-  const athlete = await guard();
-  if (!athlete) return NO_SESSION;
-  const lift = athlete.ctx.lifts.find((l) => l.id === liftId);
-  if (!lift) return { ok: false, error: "Ejercicio no encontrado." };
-
-  const next = Math.max(
-    athlete.config.barKg,
-    roundToStep(Number(lift.e1rm_kg) + deltaKg, athlete.config.roundingKg),
-  );
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("lifts")
-    .update({ e1rm_kg: next })
-    .eq("id", liftId);
-  if (error) return saveFailed(error);
-
-  await supabase.from("engine_events").insert({
-    user_id: athlete.userId,
-    program_id: athlete.ctx.program.id,
-    lift_id: liftId,
-    week: athlete.placement.absoluteWeek,
-    kind: "manual_rm",
-    title: `${lift.name} · RM ajustada a mano`,
-    detail: `${formatWeight(Number(lift.e1rm_kg))} kg → ${formatWeight(next)} kg. Los pesos futuros se recalculan; los ya registrados no cambian.`,
-  });
-
   revalidatePath("/", "layout");
   return { ok: true };
 }

@@ -29,6 +29,7 @@ function loadHint(e: ResolvedExercise, showPlates: boolean): string | null {
   if (e.equipment === "dumbbell" || e.equipment === "kettlebell") return "por mano";
   if (!showPlates || !e.plates) return null;
   if (e.plates.barOnly) return "la barra sola";
+  if (e.plates.perSide.length === 0) return null;
   return `${e.plates.perSide.map(formatWeight).join(" + ")} por lado`;
 }
 
@@ -48,6 +49,7 @@ export function ExerciseDetails({
   done?: boolean;
 }) {
   const hint = loadHint(exercise, showPlates);
+  const missingKg = exercise.plates?.remainderKg ?? 0;
   return (
     <>
       {done ? null : (
@@ -65,6 +67,11 @@ export function ExerciseDetails({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {missingKg > 0 ? (
+            <p className="mt-1 text-note font-bold text-alert">
+              Sin disco para {formatWeight(missingKg)} kg por lado
+            </p>
+          ) : null}
         </div>
       )}
       {exercise.notes ? (

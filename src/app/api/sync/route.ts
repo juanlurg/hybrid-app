@@ -220,17 +220,31 @@ export async function POST(request: Request) {
 
       /* ── upsert the sets, missed_range recomputed here ────── */
       if (env.sets.length) {
+        // A set belongs to the exercise it was lifted with: once its row in
+        // the plan is another exercise, a correction neither renames it nor
+        // measures it against the new range.
+        const { data: filed } = await supabase
+          .from("set_logs")
+          .select("program_exercise_id, exercise_name, lift_key, missed_range")
+          .eq("session_id", sessionId);
         const rows = env.sets.map((s) => {
-          const exercise = slotExercises.find(
-            (e) => e.id === s.programExerciseId,
-          );
+          const row = slotExercises.find((e) => e.id === s.programExerciseId);
+          const before = row
+            ? filed?.find(
+                (l) =>
+                  l.program_exercise_id === row.id &&
+                  l.exercise_name !== row.name,
+              )
+            : undefined;
+          const exercise = before ? undefined : row;
           const achieved = s.reps ?? s.seconds ?? 0;
           return {
             session_id: sessionId,
             user_id: athlete.userId,
             program_exercise_id: s.programExerciseId,
-            lift_key: exercise?.lift_key ?? s.liftKey,
-            exercise_name: exercise?.name ?? s.exerciseName,
+            lift_key: exercise?.lift_key ?? before?.lift_key ?? s.liftKey,
+            exercise_name:
+              exercise?.name ?? before?.exercise_name ?? s.exerciseName,
             position: s.position,
             set_index: s.setIndex,
             reps: s.reps,
@@ -549,7 +563,9 @@ export async function POST(request: Request) {
 
         const { data: fullLogs } = await supabase
           .from("set_logs")
-          .select("program_exercise_id, set_index, reps, seconds, rir, weight_kg")
+          .select(
+            "program_exercise_id, exercise_name, set_index, reps, seconds, rir, weight_kg",
+          )
           .eq("session_id", sessionId);
 
         const { error } = await supabase
@@ -570,7 +586,8 @@ export async function POST(request: Request) {
                 reps: l.reps,
               })),
             ),
-            ...(env.finish.notes ? { notes: env.finish.notes } : {}),
+            // Null is a note left alone; empty, one that was erased.
+            ...(env.finish.notes != null ? { notes: env.finish.notes } : {}),
           })
           .eq("id", sessionId);
         if (error) throw new Error(error.message);
@@ -626,6 +643,9 @@ export async function POST(request: Request) {
             const rows = (fullLogs ?? [])
               .filter((l) => l.program_exercise_id === e.id)
               .sort((a, b) => a.set_index - b.set_index);
+            // Lifted with the exercise this row was before a swap: it says
+            // nothing about the load of the one that took its place.
+            if (rows.some((l) => l.exercise_name !== e.name)) continue;
             const outcome = doubleProgression(
               {
                 equipment: e.equipment,

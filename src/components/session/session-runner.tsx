@@ -18,12 +18,14 @@ import {
 } from "@/components/session/session-notification";
 import { Cta, Screen } from "@/components/ui/kit";
 import { Sheet } from "@/components/ui/sheet";
+import { setSessionStatus } from "@/lib/actions/session";
 import type { ExerciseHistory } from "@/lib/data/history";
 import { weightLabelFor, type ResolvedExercise } from "@/lib/domain/plan";
 import type { EngineConfig, LiftState } from "@/lib/engine";
 import { replayEngine, type ReplayPrimary } from "@/lib/engine/replay";
 import {
   createLocalSession,
+  mergeServerLogs,
   recordLocalSet,
   removeLocalSet,
   setLocalWeight,
@@ -33,10 +35,12 @@ import {
 } from "@/lib/offline/local-session";
 import type { SessionKey } from "@/lib/offline/queue";
 import {
+  deleteLocalSession,
   enqueueAndFlush,
   enqueueOp,
   flush,
   getLocalSession,
+  pendingOps,
   putLocalSession,
 } from "@/lib/offline/syncer";
 
@@ -48,10 +52,9 @@ import { RestView } from "./runner/rest-view";
 import { SetView, type NextLine } from "./runner/set-view";
 import { CorrectSet, CountGrid, LeaveSession, SessionList } from "./runner/sheets";
 import {
-  asRange,
+  closedBy,
   countDone,
   exerciseAfter,
-  groupOf,
   keyOf,
   nextFreeSet,
   stepAfter,
@@ -68,6 +71,7 @@ interface LoggedSet {
   weightKg: number | null;
   rir: number | null;
   missedRange: boolean;
+  loggedAt: string;
 }
 
 /** What the client needs to run the regression engine locally. */
@@ -109,6 +113,8 @@ export function SessionRunner({
   history,
   retest,
   replayCtx,
+  correcting = false,
+  savedNote = "",
   autoRest,
   sound,
   vibration,
@@ -128,6 +134,10 @@ export function SessionRunner({
   /** A re-test week: the basic's last set is worked up to 1 in reserve. */
   retest?: boolean;
   replayCtx: ReplayContext;
+  /** Already closed, and open again to put a set right. */
+  correcting?: boolean;
+  /** The note it was closed with. */
+  savedNote?: string;
   autoRest: boolean;
   sound: boolean;
   vibration: boolean;
@@ -140,7 +150,7 @@ export function SessionRunner({
   const [exercises] = useState(plan);
   const [finishing, startFinish] = useTransition();
   const [undone, setUndone] = useState(initialUndone);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(savedNote);
   /** The finished session, when it could only be saved on this device. */
   const [savedHere, setSavedHere] = useState<LocalSessionState | null>(null);
 
@@ -182,10 +192,12 @@ export function SessionRunner({
   const totalDone = exercises.reduce((acc, e) => acc + countDone(logs, e), 0);
   const allDone = totalDone >= totalSets;
 
-  // A complete session on the first render was reopened to be corrected.
+  // Reopened to be corrected: which set comes first.
   const [sheet, setSheet] = useState<OpenSheet | null>(() =>
-    allDone ? { kind: "list" } : null,
+    correcting ? { kind: "list" } : null,
   );
+  /** Something was written since it opened: a closed session re-grades. */
+  const [touched, setTouched] = useState(false);
 
   const settling = useRef(false);
   function settle() {
@@ -197,13 +209,22 @@ export function SessionRunner({
 
   /** The persisted mirror of this session — survives a killed tab. */
   const localRef = useRef<LocalSessionState | null>(null);
+  /** What this device holds, over what the server already had: a session
+      begun on another one is whole here too when there is no signal. */
+  async function loadLocal(): Promise<LocalSessionState> {
+    return mergeServerLogs(
+      (await getLocalSession(sessionId)) ??
+        createLocalSession(sessionId, sessionKey, new Date().toISOString()),
+      initialLogs.flatMap((l) => {
+        const ex = exercises.find((e) => e.id === l.programExerciseId);
+        return ex ? [{ ...l, position: ex.position }] : [];
+      }),
+    );
+  }
   async function withLocal(
     mutate: (s: LocalSessionState) => LocalSessionState,
   ): Promise<LocalSessionState> {
-    const stored =
-      localRef.current ??
-      (await getLocalSession(sessionId)) ??
-      createLocalSession(sessionId, sessionKey, new Date().toISOString());
+    const stored = localRef.current ?? (await loadLocal());
     // The set and its clock are written in the same tap: whoever comes
     // second builds on what the first one left while this one was reading.
     const s = mutate(localRef.current ?? stored);
@@ -261,7 +282,8 @@ export function SessionRunner({
     onChange: (snapshot) => void withLocal((s) => ({ ...s, rest: snapshot })),
     onExpire: () => {
       notif.showExpired();
-      settle();
+      // Looking at another exercise: nothing moves under the finger.
+      if (!browsing) settle();
       setPause((p) => p && { ...p, over: true });
     },
   });
@@ -272,9 +294,9 @@ export function SessionRunner({
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const local = await getLocalSession(sessionId);
-      if (!local || cancelled) return;
-      localRef.current = local;
+      const local = await loadLocal();
+      if (cancelled) return;
+      localRef.current ??= local;
       const at = (k: string): SetRef | null => {
         const [position, setIndex] = k.split(":").map(Number);
         const ex = exercises.find((e) => e.position === position);
@@ -285,15 +307,12 @@ export function SessionRunner({
       for (const [k, entry] of Object.entries(local.logs)) {
         const set = at(k);
         if (!set) continue;
-        const key = keyOf(set.exercise.id, set.setIndex);
-        if (!(key in next)) {
-          next[key] = {
-            value: entry.value,
-            missed: entry.missed,
-            weightKg: entry.weightKg,
-            rir: entry.rir,
-          };
-        }
+        next[keyOf(set.exercise.id, set.setIndex)] = {
+          value: entry.value,
+          missed: entry.missed,
+          weightKg: entry.weightKg,
+          rir: entry.rir,
+        };
       }
       // Unlogged sets whose delete has not flushed yet: the server-
       // seeded row must not resurrect them.
@@ -325,7 +344,8 @@ export function SessionRunner({
         });
       }
 
-      // Back where the last set left it, pause included.
+      if (correcting) return;
+      // Back where the last set left it: its clock, or what it still asks.
       const [lastKey] =
         Object.entries(local.logs).toSorted(([, a], [, b]) =>
           b.loggedAt.localeCompare(a.loggedAt),
@@ -336,7 +356,12 @@ export function SessionRunner({
       if (step) setExercise(step.exercise);
       const resting = local.rest != null && local.rest.deadlineEpochMs > Date.now();
       if (resting) resume(local.rest!);
-      if (resting || !step) setPause({ ...last, over: false });
+      const asking = closedBy(exercises, next, last).some(
+        (e) => next[keyOf(e.id, last.setIndex)].rir == null,
+      );
+      if (resting || asking || !step) {
+        setPause({ ...last, over: !resting && autoRest });
+      }
     })();
     return () => {
       cancelled = true;
@@ -377,6 +402,7 @@ export function SessionRunner({
    */
   function writeSet({ exercise: ex, setIndex }: SetRef, entry: SetEntry) {
     setLogs((prev) => ({ ...prev, [keyOf(ex.id, setIndex)]: entry }));
+    setTouched(true);
     const timed = ex.effort === "seconds";
     const loggedAt = new Date().toISOString();
     void (async () => {
@@ -475,9 +501,11 @@ export function SessionRunner({
       delete next[keyOf(ex.id, index)];
       return next;
     });
+    setTouched(true);
     setSheet(null);
     // Back on the set that is missing now.
     if (pause) endPause();
+    setBrowsing(false);
     setExercise(ex);
     setReps(null);
     void (async () => {
@@ -495,6 +523,7 @@ export function SessionRunner({
     const target = misses.get(ex.id)?.sourceSet;
     if (!target) return;
     setUndone((prev) => [...prev, target]);
+    setTouched(true);
     void (async () => {
       await withLocal((s) =>
         undoLocalFailure(s, target.position, target.setIndex),
@@ -512,14 +541,39 @@ export function SessionRunner({
     setExercise(ex);
     setReps(null);
     setSheet(null);
-    // Nothing left in it: it is there to be looked at, not to come next.
-    const complete = countDone(logs, ex) >= ex.sets;
-    setBrowsing(complete);
-    if (complete) setPause(null);
+    // Nothing left in it: it is there to be looked at, not to come next. A
+    // rest goes on behind it.
+    setBrowsing(countDone(logs, ex) >= ex.sets);
+  }
+
+  /** Out of a session opened only to look: with nothing in it, the day goes
+      back to how it was. With no signal it stays open, and says so. */
+  function leaveEmpty() {
+    startFinish(async () => {
+      try {
+        await flush();
+        // Its own start still queued would open the day again.
+        if ((await pendingOps()) === 0) {
+          const res = await setSessionStatus({
+            ...sessionKey,
+            sessionType: "strength",
+            status: "planned",
+          });
+          if (res.ok) await deleteLocalSession(sessionId);
+        }
+      } catch {
+        // Offline: "Seguir sesión" is still there when it comes back.
+      }
+      router.push("/");
+    });
   }
 
   function finish() {
     notif.clear();
+    if (correcting && !touched && note === savedNote) {
+      router.replace(`/sesion/${sessionId}/resumen`);
+      return;
+    }
     startFinish(async () => {
       const finishedAt = new Date().toISOString();
       const local = await withLocal((s) =>
@@ -529,7 +583,7 @@ export function SessionRunner({
         kind: "session_finish",
         localSessionId: sessionId,
         finishedAt,
-        notes: note.trim() || null,
+        notes: note === savedNote ? null : note.trim(),
       });
       const res = await flush();
       const landed = res?.results?.find(
@@ -584,16 +638,8 @@ export function SessionRunner({
   /* ── what the pause has to say ─────────────────────────────── */
 
   // The last set of an exercise is where the reserve says something. A
-  // superset closes several exercises in one round, so they queue up. A hold
-  // with no load has nothing that would read it.
-  const closed = pause
-    ? groupOf(exercises, pause.exercise).filter(
-        (e) =>
-          e.sets - 1 === pause.setIndex &&
-          logs[keyOf(e.id, pause.setIndex)] &&
-          (e.effort !== "seconds" || weightAt(e)),
-      )
-    : [];
+  // superset closes several exercises in one round, so they queue up.
+  const closed = pause ? closedBy(exercises, logs, pause) : [];
   const rirOf = (e: ResolvedExercise) => logs[keyOf(e.id, e.sets - 1)].rir;
   const unanswered = closed.find((e) => rirOf(e) == null);
   const asked = unanswered ?? closed.at(-1);
@@ -601,8 +647,9 @@ export function SessionRunner({
   const freshMiss =
     pause && pauseMiss?.sourceSet.setIndex === pause.setIndex ? pauseMiss : null;
 
-  const view =
-    allDone && !browsing
+  const view = browsing
+    ? "set"
+    : allDone
       ? "finish"
       : pause && (rest || unanswered || (freshMiss && !pause.over))
         ? "rest"
@@ -617,6 +664,7 @@ export function SessionRunner({
         entry={pausedEntry}
         miss={freshMiss?.outcome ?? null}
         ask={asked ? { exercise: asked, rir: rirOf(asked) } : null}
+        config={replayCtx.config}
         onCorrect={() => setSheet({ kind: "correct", at: pause })}
         onUndo={() => undoMiss(pause.exercise)}
         onRir={(rir) => {
@@ -641,30 +689,30 @@ export function SessionRunner({
           text: `La última vez ${pastSetsLabel(past[0], exercise.effort === "seconds")}`,
         }
       : null;
-  const line = miss
-    ? { text: missText(miss.outcome), strong: true, onUndo: () => undoMiss(exercise) }
-    : setIndex >= exercise.sets
-      ? lastTime
-      : retest && exercise.isPrimary
-        ? {
-            text:
-              setIndex === exercise.sets - 1
-                ? "Re-test: sube hasta que te quede 1 rep"
-                : "Re-test de RM en la última serie",
-            strong: true,
-          }
-        : exercise.effort === "amrap"
-          ? { text: "Máximas reps, sin llegar al fallo", strong: true }
-          : exercise.breakdown?.isDeload || exercise.sets < exercise.plannedSets
-            ? {
-                text: exercise.breakdown?.isDeload
-                  ? "Descarga: menos series y menos peso"
-                  : "Descarga: menos series",
-                strong: true,
-              }
-            : exercise.breakdown?.isHeld
-              ? { text: "Peso congelado hasta completar las series", strong: true }
-              : lastTime;
+  const onRetest = retest && exercise.isPrimary && setIndex < exercise.sets;
+  const line =
+    // What this very set is for. A miss before it was told, with its undo,
+    // in the rest.
+    onRetest && setIndex === exercise.sets - 1
+      ? { text: "Re-test: sube el peso hasta que te quede 1 en reserva", strong: true }
+      : miss
+        ? { text: missText(miss.outcome), strong: true, onUndo: () => undoMiss(exercise) }
+        : setIndex >= exercise.sets
+          ? lastTime
+          : onRetest
+            ? { text: "Re-test de RM en la última serie", strong: true }
+            : exercise.effort === "amrap"
+              ? { text: "Máximas reps, sin llegar al fallo", strong: true }
+              : exercise.breakdown?.isDeload || exercise.sets < exercise.plannedSets
+                ? {
+                    text: exercise.breakdown?.isDeload
+                      ? "Descarga: menos series y menos peso"
+                      : "Descarga: menos series",
+                    strong: true,
+                  }
+                : exercise.breakdown?.isHeld
+                  ? { text: "Peso congelado hasta completar las series", strong: true }
+                  : lastTime;
 
   const upcoming = (e: ResolvedExercise, target: string) => {
     const kg = weightAt(e);
@@ -674,7 +722,7 @@ export function SessionRunner({
   };
   const nextLines: NextLine[] = (() => {
     const beyond = exerciseAfter(exercises, logs, exercise);
-    const then = beyond && { name: beyond.name, detail: upcoming(beyond, asRange(beyond.schemeLabel)) };
+    const then = beyond && { name: beyond.name, detail: upcoming(beyond, beyond.schemeLabel) };
     const after =
       setIndex < exercise.sets
         ? {
@@ -710,6 +758,7 @@ export function SessionRunner({
 
   if (savedHere) return <LocalSummary local={savedHere} exercises={exercises} />;
 
+  const finishLabel = correcting ? "Guardar cambios" : "Terminar sesión";
   const panel: { title: string; body: ReactNode; footer?: ReactNode } | null = (() => {
     switch (sheet?.kind) {
       case "details":
@@ -719,7 +768,7 @@ export function SessionRunner({
             <ExerciseDetails
               exercise={exercise}
               past={past}
-              targetRir={asRange(targetRir)}
+              targetRir={targetRir}
             />
           ),
         };
@@ -772,14 +821,16 @@ export function SessionRunner({
           ),
           footer: (
             <Cta
-              tone={allDone ? "main" : "quiet"}
+              tone={allDone || correcting ? "main" : "quiet"}
               className="flex-1"
-              onClick={() => {
-                setBrowsing(false);
-                setSheet(allDone ? null : { kind: "leave", closing: true });
-              }}
+              disabled={finishing}
+              onClick={() =>
+                allDone || correcting
+                  ? finish()
+                  : setSheet({ kind: "leave", closing: true })
+              }
             >
-              Terminar sesión
+              {finishing ? "Guardando…" : finishLabel}
             </Cta>
           ),
         };
@@ -795,7 +846,9 @@ export function SessionRunner({
               onNote={setNote}
               pending={finishing}
               onPause={() => router.push("/")}
-              onClosing={() => setSheet({ kind: "leave", closing: true })}
+              onClosing={
+                allDone ? finish : () => setSheet({ kind: "leave", closing: true })
+              }
               onFinish={finish}
             />
           ),
@@ -811,7 +864,11 @@ export function SessionRunner({
         exercises={exercises}
         logs={logs}
         onLeave={() =>
-          totalDone === 0 ? router.push("/") : setSheet({ kind: "leave", closing: false })
+          correcting
+            ? finish()
+            : totalDone === 0
+              ? leaveEmpty()
+              : setSheet({ kind: "leave", closing: false })
         }
         onList={() => setSheet({ kind: "list" })}
       />
@@ -828,6 +885,7 @@ export function SessionRunner({
             note={note}
             onNote={setNote}
             pending={finishing}
+            finishLabel={finishLabel}
             onCorrect={() => setSheet({ kind: "list" })}
             onFinish={finish}
           >
@@ -862,8 +920,10 @@ export function SessionRunner({
             targetRir={targetRir}
             config={replayCtx.config}
             showPlates={showPlates}
+            correcting={correcting}
             line={line}
-            next={nextLines}
+            // Nothing comes after a set that is only being put right.
+            next={correcting && allDone ? [] : nextLines}
             onDetails={() => setSheet({ kind: "details" })}
             onCorrect={(i) => setSheet({ kind: "correct", at: { exercise, setIndex: i } })}
             onWeight={moveWeight}
@@ -872,7 +932,9 @@ export function SessionRunner({
             onDone={() => {
               if (setIndex >= exercise.sets) {
                 setBrowsing(false);
-                setExercise(stepAfter(exercises, logs, exercise)?.exercise ?? exercise);
+                // From a rest, back to it and to what it was leading to.
+                const from = pause?.exercise ?? exercise;
+                setExercise(stepAfter(exercises, logs, from)?.exercise ?? exercise);
               } else if (count == null) {
                 setSheet({ kind: "count", logs: true });
               } else {

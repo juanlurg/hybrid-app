@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { loadAthlete, type LoadedAthlete } from "@/lib/data/athlete";
+import { restoreExercise } from "@/lib/actions/program";
 import { queueWatchSync } from "@/lib/data/watch-sync";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -189,8 +190,17 @@ async function restoreSnapshot(
   // program_exercises row fires set_logs' ON DELETE SET NULL, and
   // re-inserting the same id does NOT bring those history links back.
   // Surviving rows are updated in place; only strays the snapshot lacks
-  // are deleted.
+  // are deleted. A row the batch removed goes back through the same undo
+  // as a delete by hand, which ties its logged sets again.
   if (snapshot.exercises.length > 0) {
+    const { data: present } = await supabase
+      .from("program_exercises")
+      .select("id")
+      .in("id", snapshot.exercises.map((e) => e.id));
+    const there = new Set((present ?? []).map((e) => e.id));
+    for (const row of snapshot.exercises) {
+      if (!there.has(row.id)) await restoreExercise(row);
+    }
     await supabase
       .from("program_exercises")
       .upsert(snapshot.exercises, { onConflict: "id" });
@@ -432,6 +442,38 @@ export async function proposeChanges(
 
 /* ── apply ───────────────────────────────────────────────────── */
 
+/**
+ * What a catalogue entry brings to a row that is not tied to a lift: a
+ * barbell lift lands pinned at a rackable weight, because only a basic takes
+ * its load from an RM.
+ */
+function catalogRow(
+  cat: Pick<
+    Database["public"]["Tables"]["exercises"]["Row"],
+    "id" | "slug" | "modality" | "equipment"
+  >,
+  athlete: LoadedAthlete,
+) {
+  const loadMode = cat.modality === "engine" ? "fixed" : cat.modality;
+  return {
+    exercise_id: cat.id,
+    equipment: cat.equipment,
+    load_mode: loadMode,
+    lift_key: null,
+    effort: TIMED_SLUGS.has(cat.slug) ? "seconds" : "reps",
+    fixed_weight_kg:
+      loadMode === "fixed"
+        ? seedWeightKg(cat.equipment, athlete.config)
+        : loadMode === "weighted_bodyweight"
+          ? 0
+          : null,
+  };
+}
+
+/** Reps where the coach gave none; on timed work the pair is seconds. */
+const defaultRange = (timed: boolean) =>
+  timed ? { rep_min: 20, rep_max: 30 } : { rep_min: 8, rep_max: 10 };
+
 export async function applyProposal(
   proposalId: string,
   acceptedIndices: number[],
@@ -530,24 +572,16 @@ export async function applyProposal(
 
       case "add_exercise": {
         const cat = catalog.get(op.exerciseSlug!)!;
+        const range = defaultRange(TIMED_SLUGS.has(cat.slug));
         ({ error } = await supabase.from("program_exercises").insert({
           slot_id: op.slotId!,
           position: positionOf(op.slotId!),
-          exercise_id: cat.id,
+          ...catalogRow(cat, athlete),
           name: op.name ?? cat.name,
           sets: op.sets ?? 3,
-          rep_min: op.repMin ?? 8,
-          rep_max: op.repMax ?? 10,
+          rep_min: op.repMin ?? range.rep_min,
+          rep_max: op.repMax ?? range.rep_max,
           rest_seconds: op.restSeconds ?? cat.default_rest_seconds,
-          load_mode: cat.modality,
-          equipment: cat.equipment,
-          effort: TIMED_SLUGS.has(cat.slug) ? "seconds" : "reps",
-          fixed_weight_kg:
-            cat.modality === "fixed"
-              ? seedWeightKg(cat.equipment, athlete.config)
-              : cat.modality === "weighted_bodyweight"
-                ? 0
-                : null,
           notes: op.why ?? "",
         }));
         break;
@@ -565,17 +599,20 @@ export async function applyProposal(
       }
 
       case "rename_exercise": {
-        // A rename is a catalogue substitution: id, equipment and load
-        // mode follow the new exercise, the scheme stays.
+        // A rename is a catalogue substitution: load and equipment are the
+        // new exercise's, the old one's cue goes and the scheme stays.
         const cat = catalog.get(op.exerciseSlug!)!;
+        const timed = TIMED_SLUGS.has(cat.slug);
+        const before = snapshot.exercises.find((e) => e.id === op.exerciseId);
         ({ error } = await supabase
           .from("program_exercises")
           .update({
+            ...catalogRow(cat, athlete),
             name: op.name ?? cat.name,
-            exercise_id: cat.id,
-            equipment: cat.equipment,
-            load_mode: cat.modality,
-            effort: TIMED_SLUGS.has(cat.slug) ? "seconds" : "reps",
+            tag: "",
+            notes: "",
+            // Reps mean nothing on timed work, nor seconds on the rest.
+            ...(timed !== (before?.effort === "seconds") ? defaultRange(timed) : {}),
           })
           .eq("id", op.exerciseId!)
           .eq("is_primary", false));

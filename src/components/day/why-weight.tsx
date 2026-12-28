@@ -75,8 +75,10 @@ export function WhyWeight({ exercise }: { exercise: ResolvedExercise }) {
       </dl>
       <p className="mt-2 text-note text-mut">
         {b.isHeld
-          ? `Congelado en ${exercise.weightLabel} tras un fallo. Vuelve a subir cuando completes todas las series.`
-          : "Si una serie se queda por debajo de las reps, el peso se repite en vez de subir."}
+          ? `Congelado en ${exercise.weightLabel} tras un fallo. Vuelve a subir cuando completes todas las series${exercise.isPrimary ? "" : " en su día de básico"}.`
+          : exercise.isPrimary
+            ? "Si una serie se queda por debajo de las reps, el peso se repite en vez de subir."
+            : "Aquí un fallo no cambia el peso: solo cuentan los básicos del día."}
       </p>
       {exercise.liftKey ? (
         <Link

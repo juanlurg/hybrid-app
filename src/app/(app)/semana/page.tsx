@@ -1,10 +1,15 @@
-import { Check, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { GROUP_LABEL } from "@/components/day-accents";
-import { dayHref, STATE_LABEL } from "@/components/day/day-band";
+import {
+  dayHref,
+  isUnlogged,
+  STATE_LABEL,
+  StateMark,
+} from "@/components/day/day-band";
 import { ActionBar, CtaLink, Screen } from "@/components/ui/kit";
 import { cn } from "@/lib/cn";
 import { requireAthlete } from "@/lib/data/athlete";
@@ -37,12 +42,18 @@ async function liftedBasics(days: WeekDay[]): Promise<Map<string, number>> {
 }
 
 /** What a day asks, in one line. */
-function detailOf({ day, session }: WeekDay, lifted: Map<string, number>): string {
+function detailOf({ day, session }: WeekDay, lifted: Map<string, number>): ReactNode {
   if (day.group === "strength" && day.primary) {
     const kg = session ? lifted.get(session.id) : undefined;
-    return `${day.primary.name} ${
-      kg == null ? day.primary.weightLabel : weightLabelFor(day.primary.loadMode, kg)
-    }`;
+    return (
+      // A long name gives way; its weight never does.
+      <span className="flex gap-1.5">
+        <span className="truncate">{day.primary.name}</span>
+        <span className="flex-none">
+          {kg == null ? day.primary.weightLabel : weightLabelFor(day.primary.loadMode, kg)}
+        </span>
+      </span>
+    );
   }
   if (day.group === "run") {
     const what = (day.prescription || day.subtitle).replaceAll("'", "′");
@@ -64,12 +75,11 @@ function Band({
   today,
 }: {
   item: WeekDay;
-  detail: string;
+  detail: ReactNode;
   extras: ExtraSession[];
   today: IsoDate;
 }) {
   const { day, state, isToday } = item;
-  const done = state === "done" || state === "partial";
   return (
     <Link
       href={dayHref(day.date, today)}
@@ -111,8 +121,9 @@ function Band({
           ) : null}
         </span>
         <span className="flex flex-none items-center gap-1 text-note font-bold">
-          {done ? <Check aria-hidden size={18} strokeWidth={3.5} /> : null}
+          <StateMark state={state} size={18} />
           {STATE_LABEL[state] ||
+            (isUnlogged(item, today) ? "sin apuntar" : null) ||
             (day.optional && !/opcional/i.test(day.title) ? "opcional" : null)}
         </span>
       </span>
@@ -174,6 +185,7 @@ export default async function SemanaPage({
   const lifted = await liftedBasics(days);
 
   const planned = days.some((d) => d.day.slot);
+  const ended = days[6].day.date < today;
   const different = [
     days[0].day.isDeload ? "descarga" : null,
     days.some((d) => d.day.isRetest) ? "re-test" : null,
@@ -219,7 +231,12 @@ export default async function SemanaPage({
       </header>
 
       {planned ? (
-        <div className="animate-unfold flex flex-1 flex-col">
+        <div
+          className={cn(
+            "animate-unfold flex flex-1 flex-col",
+            ended && "mb-(--nav) md:mb-0",
+          )}
+        >
           {days.map((item) => (
             <Band
               key={item.day.date}
@@ -239,11 +256,14 @@ export default async function SemanaPage({
         </div>
       )}
 
-      <ActionBar className="pt-1">
-        <CtaLink href={`/editor?fase=${phase.key}`}>
-          {planned ? "Cambiar la semana" : "Montar la semana"}
-        </CtaLink>
-      </ActionBar>
+      {/* The plan changes from today on: a week gone by is only read. */}
+      {ended ? null : (
+        <ActionBar className="pt-1">
+          <CtaLink href={`/editor?fase=${phase.key}`}>
+            {planned ? "Cambiar la semana" : "Montar la semana"}
+          </CtaLink>
+        </ActionBar>
+      )}
     </Screen>
   );
 }

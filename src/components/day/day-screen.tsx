@@ -5,6 +5,7 @@ import { MobilityDay } from "@/components/day/mobility-day";
 import { RestDay } from "@/components/day/rest-day";
 import { RunDay } from "@/components/day/run-day";
 import { StrengthDay } from "@/components/day/strength-day";
+import { SyncStatus } from "@/components/sync-status";
 import { Screen, TopBar } from "@/components/ui/kit";
 import { requireAthlete, type LoadedAthlete } from "@/lib/data/athlete";
 import { loadWeek, type WeekDay, type WeekView } from "@/lib/data/week";
@@ -45,6 +46,7 @@ export async function DayScreen({ date }: { date: IsoDate }) {
       {outOfSeason ? (
         <TopBar
           title={date < item.day.date ? "Antes de empezar" : "Plan terminado"}
+          right={<SyncStatus />}
         />
       ) : (
         <DayBand view={view} selected={item.day.date} today={athlete.today} />

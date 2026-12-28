@@ -46,7 +46,7 @@ const BUDGET: Record<string, { taps: number; words: number }> = {
   "/": { taps: 19, words: 145 },
   "/semana": { taps: 11, words: 75 },
   "/temporada": { taps: 9, words: 110 },
-  "/editor": { taps: 12, words: 95 },
+  "/editor": { taps: 15, words: 95 },
   "/tu": { taps: 12, words: 80 },
   "/tu/gimnasio": { taps: 25, words: 70 },
   "/tu/pantalla": { taps: 11, words: 60 },

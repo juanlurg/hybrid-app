@@ -57,7 +57,7 @@ export function Sheet({
             {children}
           </div>
           {footer ? (
-            <div className="flex flex-none gap-2.5 px-4 pt-2 pb-[calc(16px+var(--safe-bottom))]">
+            <div className="flex flex-none gap-2.5 px-[22px] pt-2 pb-[calc(16px+var(--safe-bottom))]">
               {footer}
             </div>
           ) : null}

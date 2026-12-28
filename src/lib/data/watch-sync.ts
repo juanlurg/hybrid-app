@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { loadAthleteFor, type LoadedAthlete } from "@/lib/data/athlete";
-import { addDays, todayIso } from "@/lib/domain/calendar";
+import { addDays, startOfWeek, todayIso } from "@/lib/domain/calendar";
 import {
   pairRuns,
   plannedRuns,
@@ -160,23 +160,28 @@ async function push(
     ownEvents(key),
     db
       .from("sessions")
-      .select("scheduled_on, status")
+      .select("scheduled_on, slot_id, session_type, status")
       .eq("user_id", userId)
-      .in("session_type", ["run_quality", "run_long", "run_easy", "run_test"])
       .not("slot_id", "is", null)
-      .in("status", ["done", "partial", "skipped"])
-      .gte("scheduled_on", today)
+      .in("status", ["in_progress", "done", "partial", "skipped"])
+      .gte("scheduled_on", startOfWeek(today))
       .lte("scheduled_on", addDays(today, WATCH_DAYS - 1)),
   ]);
   if (error) throw new Error(error.message);
 
-  const settled = new Set((sessions ?? []).map((s) => s.scheduled_on));
+  const settled = (sessions ?? []).filter(
+    (s) =>
+      s.scheduled_on >= today &&
+      s.session_type.startsWith("run") &&
+      s.status !== "in_progress",
+  );
   const runs = athlete
     ? plannedRuns({
         ctx: athlete.ctx,
         config: athlete.config,
+        sessions: sessions ?? [],
         today,
-        skip: settled,
+        skip: new Set(settled.map((s) => s.scheduled_on)),
         ...target,
       })
     : [];
@@ -193,7 +198,7 @@ async function push(
     );
   });
   // Today's run once done stays: intervals.icu pairs the activity with it.
-  const doneToday = sessions?.some(
+  const doneToday = settled.some(
     (s) => s.scheduled_on === today && s.status !== "skipped",
   );
   const wanted = new Set(runs.map((r) => r.external_id));
@@ -339,9 +344,8 @@ export async function runsFromWatch(athlete: LoadedAthlete): Promise<QueueOp[]> 
         "id, slot_id, scheduled_on, session_type, status, run_logs(duration_seconds, distance_km, avg_hr, perceived_effort, notes, decoupling_pct, watch)",
       )
       .eq("user_id", athlete.userId)
-      .in("session_type", ["run_quality", "run_long", "run_easy", "run_test"])
       .neq("status", "planned")
-      .gte("scheduled_on", oldest)
+      .gte("scheduled_on", startOfWeek(oldest))
       // A run done early is filed under a day still to come.
       .lte("scheduled_on", addDays(today, WATCH_DAYS - 1)),
     call(
@@ -350,7 +354,10 @@ export async function runsFromWatch(athlete: LoadedAthlete): Promise<QueueOp[]> 
     ).then((r) => activities.parse(r)),
   ]);
   if (error) throw new Error(error.message);
-  const sessions = data ?? [];
+  const filed = data ?? [];
+  const sessions = filed.filter(
+    (s) => s.scheduled_on >= oldest && s.session_type.startsWith("run"),
+  );
 
   const runs = recorded
     .filter((a) => ["Run", "TrailRun", "VirtualRun"].includes(a.type ?? ""))
@@ -366,6 +373,7 @@ export async function runsFromWatch(athlete: LoadedAthlete): Promise<QueueOp[]> 
   const ops = recordedRuns({
     ctx: athlete.ctx,
     config: athlete.config,
+    sessions: filed,
     activities: runs.filter((a) => a.date >= from),
     logged: new Map(
       sessions

@@ -59,8 +59,9 @@ interface Done {
   key: string;
   name: string;
   loadMode: LoadMode | null;
+  /** Only on a session cut short: a whole one has nothing missing. */
   plannedSets: number | null;
-  /** The least the plan asked for. Null when off the plan. */
+  /** The least the plan asked for. Null when it is not the plan's to say. */
   repMin: number | null;
   /** What a miss did to the weight, on a session that is already history. */
   outcome: string | null;
@@ -223,9 +224,11 @@ export default async function ResumenPage({
   const planned = slotExercises.map((e) =>
     resolveExercise(e, session.week, phaseConfig, liftsByKey, ctx.exerciseSlugs),
   );
-  const plannedSets = planned.reduce((acc, e) => acc + e.sets, 0);
-  const logsFor = (exerciseId: string) =>
-    logs.filter((l) => l.program_exercise_id === exerciseId);
+  // A row of the plan can be swapped for another exercise and keep its id: a
+  // set belongs to it only while both still go by the same name.
+  const isOf = (l: SetLogRow, ex: ResolvedExercise) =>
+    l.program_exercise_id === ex.id && l.exercise_name === ex.name;
+  const logsFor = (ex: ResolvedExercise) => logs.filter((l) => isOf(l, ex));
 
   /* ── when it comes round again ─────────────────────────────── */
   // Trained before the season starts, week 1 is still to come. Past the
@@ -300,7 +303,7 @@ export default async function ResumenPage({
       const next = nextOf(ex);
       if (!next) return [];
       const struck = ex.isPrimary && failOf(ex.liftKey) != null;
-      return [{ next, rows: logsFor(ex.id), struck }];
+      return [{ next, rows: logsFor(ex), struck }];
     }),
   );
   const basicMoves = moves.filter((m) => m.next.isPrimary);
@@ -322,9 +325,9 @@ export default async function ResumenPage({
   const retests = isRetest
     ? basics.flatMap((ex) => {
         const lift = ctx.lifts.find((l) => l.key === ex.liftKey);
-        if (!lift || logsFor(ex.id).length === 0) return [];
+        if (!lift || logsFor(ex).length === 0) return [];
         const rm = retestRm(
-          logsFor(ex.id).map((l) => ({
+          logsFor(ex).map((l) => ({
             weightKg: l.weight_kg == null ? null : Number(l.weight_kg),
             reps: l.reps,
             rir: l.rir == null ? null : Number(l.rir),
@@ -347,33 +350,35 @@ export default async function ResumenPage({
   const deciding = !isPast && retests.some((r) => r.rm && r.takenKg == null);
 
   /* ── what was done ─────────────────────────────────────────── */
-  const done: Done[] = planned.map((ex) => {
-    const fail = isPast && ex.isPrimary ? failOf(ex.liftKey) : null;
-    return {
+  // The plan may have been edited since. A session that is history reads off
+  // its own sets, and only one cut short has anything missing.
+  const cutShort = !isPast && session.status !== "done";
+  const done: Done[] = (isPast ? [] : planned)
+    .filter((ex) => cutShort || logsFor(ex).length > 0)
+    .map((ex) => ({
       key: ex.id,
       name: ex.name,
       loadMode: ex.loadMode,
-      plannedSets: ex.sets,
+      plannedSets: cutShort ? ex.sets : null,
       repMin: ex.repMin,
-      outcome: fail ? (fail.cut ? "bajó la RM" : "se congeló el peso") : null,
-      logs: logsFor(ex.id),
-    };
-  });
-  // Sets logged against an exercise that is no longer in the plan still count.
-  const offPlan = logs.filter(
-    (l) => !planned.some((p) => p.id === l.program_exercise_id),
-  );
+      outcome: null,
+      logs: logsFor(ex),
+    }));
+  const offPlan = logs.filter((l) => isPast || !planned.some((ex) => isOf(l, ex)));
   for (const name of new Set(offPlan.map((l) => l.exercise_name))) {
+    const rows = offPlan.filter((l) => l.exercise_name === name);
+    const fail = isPast ? failOf(rows[0].lift_key) : null;
     done.push({
       key: `off-plan:${name}`,
       name,
-      loadMode: null,
+      loadMode: planned.find((ex) => isOf(rows[0], ex))?.loadMode ?? null,
       plannedSets: null,
       repMin: null,
-      outcome: null,
-      logs: offPlan.filter((l) => l.exercise_name === name),
+      outcome: fail ? (fail.cut ? "bajó la RM" : "se congeló el peso") : null,
+      logs: rows,
     });
   }
+  const plannedSets = done.reduce((acc, ex) => acc + (ex.plannedSets ?? 0), 0);
 
   const tonnageKg = Number(session.tonnage_kg);
   const facts = [

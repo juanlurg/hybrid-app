@@ -16,7 +16,7 @@ const PRIMARY: ReadonlyArray<{
   label: string;
   owns: readonly string[];
 }> = [
-  { href: "/", label: "Hoy", owns: ["/dia", "/semana", "/movilidad", "/extra"] },
+  { href: "/", label: "Hoy", owns: ["/dia", "/semana", "/movilidad", "/extra", "/sesion"] },
   { href: "/temporada", label: "Temporada", owns: ["/editor", "/generar"] },
   { href: "/tu", label: "Tú", owns: [] },
 ];

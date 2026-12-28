@@ -10,13 +10,18 @@ import {
   type OnboardingState,
 } from "@/lib/actions/onboarding";
 import { cn } from "@/lib/cn";
-import { formatDayFull, startOfWeek } from "@/lib/domain/calendar";
+import { addDays, formatDayFull, startOfWeek, type IsoDate } from "@/lib/domain/calendar";
 
 export interface TemplateOption {
   slug: string;
   name: string;
   goal: string;
+  /** From the first Monday to the race: the start date is what moves it. */
+  raceInDays: number | null;
 }
+
+/** "lunes 28 de diciembre" */
+const inProse = (iso: IsoDate) => formatDayFull(iso).toLowerCase().replace(",", "");
 
 export function OnboardingForm({
   templates,
@@ -36,6 +41,7 @@ export function OnboardingForm({
   const [lthr, setLthr] = useState("");
   const [bodyWeight, setBodyWeight] = useState("");
   const monday = startsOn ? startOfWeek(startsOn) : null;
+  const raceInDays = templates.find((t) => t.slug === plan)?.raceInDays;
 
   return (
     // Its own height, not a share of the body's: a taller page keeps its ground.
@@ -86,7 +92,11 @@ export function OnboardingForm({
             required
             hint={
               monday
-                ? `Empieza el ${formatDayFull(monday).toLowerCase().replace(",", "")}.`
+                ? `Empieza el ${inProse(monday)}.${
+                    raceInDays == null
+                      ? ""
+                      : ` La carrera cae el ${inProse(addDays(monday, raceInDays))}: si la tuya es otro día, mueve el inicio.`
+                  }`
                 : "Siempre empieza en lunes."
             }
           />

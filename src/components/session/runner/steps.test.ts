@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ResolvedExercise } from "@/lib/domain/plan";
 
 import {
+  closedBy,
   exerciseAfter,
   keyOf,
   nextFreeSet,
@@ -72,5 +73,19 @@ describe("exerciseAfter", () => {
     const logs = { [keyOf("b", 0)]: entry };
     expect(exerciseAfter(list, logs, list[0])?.id).toBe("c");
     expect(exerciseAfter(list, logs, null)?.id).toBe("a");
+  });
+});
+
+describe("closedBy", () => {
+  it("names every member of a superset whose last set the round was", () => {
+    const list = [ex("a", 2, 1), ex("b", 2, 1), ex("c", 3, 1)];
+    const round = (i: number) =>
+      Object.fromEntries(list.map((e) => [keyOf(e.id, i), entry]));
+    const at = (setIndex: number) =>
+      closedBy(list, { ...round(0), ...round(1) }, { exercise: list[1], setIndex }).map(
+        (e) => e.id,
+      );
+    expect(at(0)).toEqual([]);
+    expect(at(1)).toEqual(["a", "b"]);
   });
 });

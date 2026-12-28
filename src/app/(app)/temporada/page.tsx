@@ -259,13 +259,13 @@ export default async function TemporadaPage() {
             <Row
               title="Tu entrenador propone cambios"
               sub="Tú decides cuáles se aplican"
-              href="/editor"
+              href="/editor?desde=temporada"
             />
           ) : null}
           <Row
             title="Cambiar la semana"
             sub="Mover días y cambiar ejercicios"
-            href="/editor"
+            href="/editor?desde=temporada"
           />
           <PlanTools
             programName={program.name}

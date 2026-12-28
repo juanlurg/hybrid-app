@@ -13,6 +13,7 @@ export function FinishView({
   note,
   onNote,
   pending,
+  finishLabel,
   onCorrect,
   onFinish,
   children,
@@ -21,6 +22,7 @@ export function FinishView({
   note: string;
   onNote: (note: string) => void;
   pending: boolean;
+  finishLabel: string;
   /** Opens the list, to go back into any set. */
   onCorrect: () => void;
   onFinish: () => void;
@@ -29,7 +31,7 @@ export function FinishView({
 }) {
   return (
     <>
-      <div className="column flex min-h-0 flex-1 flex-col pt-6 [@media(max-height:700px)]:pt-3">
+      <div className="column flex min-h-0 flex-1 flex-col overflow-y-auto pt-6 [@media(max-height:700px)]:pt-3">
         <p className="num -ml-1 text-[170px] leading-[0.8] font-extrabold tracking-[-0.055em] text-fig [@media(max-height:700px)]:text-[104px]">
           {sets}
         </p>
@@ -56,7 +58,7 @@ export function FinishView({
           onClick={onFinish}
           className="min-h-[72px] text-[26px] [@media(max-height:700px)]:min-h-16"
         >
-          {pending ? "Guardando…" : "Terminar sesión"}
+          {pending ? "Guardando…" : finishLabel}
         </Cta>
       </div>
     </>

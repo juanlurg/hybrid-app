@@ -36,12 +36,13 @@ export function NumberInput({
     onChange(settle(next));
   };
 
+  // Off the step, the first nudge lands on the one next to it.
   return (
     <div className="flex items-center gap-2">
       <button
         type="button"
         aria-label={`Bajar ${label}`}
-        onClick={() => land(value - step)}
+        onClick={() => land(settle(value) < value ? value : value - step)}
         className={KEY}
       >
         <Minus aria-hidden size={24} strokeWidth={2.75} />
@@ -75,7 +76,7 @@ export function NumberInput({
       <button
         type="button"
         aria-label={`Subir ${label}`}
-        onClick={() => land(value + step)}
+        onClick={() => land(settle(value) > value ? value : value + step)}
         className={KEY}
       >
         <Plus aria-hidden size={24} strokeWidth={2.75} />

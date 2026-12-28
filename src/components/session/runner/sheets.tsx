@@ -215,9 +215,7 @@ export function SessionList({
                   {e.name}
                 </span>
                 <span className="num text-note whitespace-nowrap text-mut">
-                  {e.loadMode === "bodyweight"
-                    ? "sin peso"
-                    : weightLabelFor(e.loadMode, weightAt(e))}
+                  {weightLabelFor(e.loadMode, weightAt(e))}
                 </span>
                 <span className="num flex min-w-10 items-center justify-end text-[18px] font-extrabold">
                   {done >= e.sets ? (

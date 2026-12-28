@@ -8,10 +8,8 @@ import {
   formatDayFull,
   formatDayLong,
   formatSeasonRange,
-  phaseEnd,
   placeAbsoluteWeek,
   placeDate,
-  sameWeek,
   startOfWeek,
   totalWeeks,
   weeksUntil,
@@ -45,11 +43,6 @@ describe("date maths", () => {
   it("snaps to the Monday of the week", () => {
     expect(startOfWeek("2026-07-30")).toBe("2026-07-27");
     expect(startOfWeek("2026-07-27")).toBe("2026-07-27");
-  });
-
-  it("knows when two dates share a Monday-to-Sunday week", () => {
-    expect(sameWeek("2026-07-27", "2026-08-02")).toBe(true); // Mon–Sun
-    expect(sameWeek("2026-08-02", "2026-08-03")).toBe(false); // Sun–Mon
   });
 
   it("survives a DST boundary", () => {
@@ -103,11 +96,6 @@ describe("season placement", () => {
 
   it("knows the season is 36 weeks", () => {
     expect(totalWeeks(PHASES)).toBe(36);
-  });
-
-  it("computes a phase's last day", () => {
-    expect(phaseEnd(PHASES[0])).toBe("2026-09-13");
-    expect(phaseEnd(PHASES[3])).toBe("2027-04-25");
   });
 
   it("locates a specific training day", () => {

@@ -44,6 +44,24 @@ export function groupOf(
     : exercises.filter((e) => e.supersetGroup === ex.supersetGroup);
 }
 
+/** What the set at `setIndex` finished: the exercises of its superset round
+    whose last set this was. A hold with no load has nothing that would read
+    its reserve. */
+export function closedBy(
+  exercises: ResolvedExercise[],
+  logs: LogMap,
+  { exercise, setIndex }: { exercise: ResolvedExercise; setIndex: number },
+): ResolvedExercise[] {
+  return groupOf(exercises, exercise).filter((e) => {
+    const entry = logs[keyOf(e.id, setIndex)];
+    return (
+      e.sets - 1 === setIndex &&
+      entry != null &&
+      (e.effort !== "seconds" || Boolean(entry.weightKg))
+    );
+  });
+}
+
 /** Whose turn it is in a group: whoever is furthest behind, plan order first. */
 function turnIn(
   group: ResolvedExercise[],
@@ -94,10 +112,7 @@ export function stepAfter(
   return next ? { exercise: next, rest: true } : null;
 }
 
-/** "8-10" reads as a subtraction next to a figure. */
-export const asRange = (label: string) => label.replace("-", "–");
-
-/** "5", "8–10", "20–30″" — what one set asks for. */
+/** "5", "8-10", "20-30″" — what one set asks for. */
 export function targetLabel(ex: ResolvedExercise): string {
-  return asRange(ex.repsLabel) + (ex.effort === "seconds" ? "″" : "");
+  return ex.repsLabel + (ex.effort === "seconds" ? "″" : "");
 }

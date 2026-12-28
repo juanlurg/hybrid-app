@@ -35,7 +35,7 @@ export async function loadLog(
     .in(
       "status",
       incomplete
-        ? ["partial", "skipped"]
+        ? ["partial", "skipped", "in_progress"]
         : ["done", "partial", "skipped", "in_progress"],
     )
     .order("scheduled_on", { ascending: false })

@@ -70,8 +70,16 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
   }
 
   const { snapshot, local } = state;
-  const { ctx, config } = snapshot;
-  const phase = ctx.phases.find((p) => p.id === local.key.phaseId);
+  const { config } = snapshot;
+  const { phaseId, slotId, dayIndex } = local.key;
+  const ctx = {
+    ...snapshot.ctx,
+    // The session's own exercises, wherever its weekday points by now.
+    days: snapshot.ctx.days.map((d) =>
+      d.phase_id === phaseId && d.day_index === dayIndex ? { ...d, slot_id: slotId } : d,
+    ),
+  };
+  const phase = ctx.phases.find((p) => p.id === phaseId);
   if (!phase) {
     return (
       <ShellNote title="El plan ha cambiado">
@@ -88,7 +96,7 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
       week: local.key.week,
       absoluteWeek: local.key.week,
     },
-    local.key.dayIndex,
+    dayIndex,
   );
   if (day.exercises.length === 0) {
     return <ShellNote title="Este día ya no lleva fuerza" />;
@@ -131,6 +139,7 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
         weightKg: entry.weightKg,
         rir: entry.rir,
         missedRange: entry.missed,
+        loggedAt: entry.loggedAt,
       },
     ];
   });

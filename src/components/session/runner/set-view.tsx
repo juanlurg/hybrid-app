@@ -10,7 +10,7 @@ import type { Equipment } from "@/lib/engine";
 import type { ResolvedExercise } from "@/lib/domain/plan";
 import { formatWeight, plateBreakdown, type EngineConfig } from "@/lib/engine";
 
-import { asRange, keyOf, type LogMap } from "./steps";
+import { keyOf, type LogMap } from "./steps";
 import { weightFigure, WeightInput, WeightKey } from "./weight";
 
 const HELD_BY: Partial<Record<Equipment, string>> = {
@@ -32,7 +32,7 @@ export interface NextLine {
 /**
  * One set and nothing else: what it is, the weight as the largest thing on
  * the screen, how to load it, what comes after, and the reps "Hecho" logs.
- * It never scrolls; the weight takes whatever height is left.
+ * It never scrolls upright; the weight takes whatever height is left.
  */
 export function SetView({
   exercise,
@@ -43,6 +43,7 @@ export function SetView({
   targetRir,
   config,
   showPlates,
+  correcting,
   line,
   next,
   onDetails,
@@ -62,6 +63,8 @@ export function SetView({
   targetRir: string;
   config: EngineConfig;
   showPlates: boolean;
+  /** A session already closed: today's prescription says nothing about it. */
+  correcting: boolean;
   /** The one thing to know about this set, if there is one. */
   line: { text: string; strong?: boolean; onUndo?: () => void } | null;
   next: NextLine[];
@@ -93,7 +96,7 @@ export function SetView({
           ? HELD_BY[exercise.equipment]
           : null;
   const caption = [
-    exercise.weightKg != null && weightKg !== exercise.weightKg
+    !complete && !correcting && exercise.weightKg != null && weightKg !== exercise.weightKg
       ? `Tocaban ${formatWeight(exercise.weightKg)} kg`
       : null,
     load && load.remainderKg > 0
@@ -103,15 +106,15 @@ export function SetView({
 
   return (
     <>
-      <div className="column flex min-h-0 flex-1 flex-col">
+      <div className="column flex min-h-0 flex-1 flex-col [@media(max-height:500px)]:overflow-y-auto">
         <div className="relative flex-none pt-4 [@media(max-height:700px)]:pt-2.5">
           <h1 className="text-head text-balance text-fig [@media(max-height:700px)]:line-clamp-2 [@media(max-height:700px)]:text-lead">
             {exercise.name}
           </h1>
           <div className="flex min-h-11 items-center justify-between gap-3">
             <p className="num text-name">
-              {asRange(exercise.schemeLabel)}
-              {exercise.isPrimary ? ` · RIR ${asRange(targetRir)}` : null}
+              {exercise.schemeLabel}
+              {exercise.isPrimary ? ` · RIR ${targetRir}` : null}
             </p>
             {/* The whole heading opens it. */}
             <button
@@ -188,7 +191,7 @@ export function SetView({
           </div>
         ) : null}
 
-        <div className="flex min-h-0 flex-1 flex-col justify-center py-2 [container-type:size]">
+        <div className="flex min-h-0 flex-1 flex-col justify-center py-2 [container-type:size] [@media(max-height:500px)]:min-h-28 [@media(max-height:500px)]:flex-none">
           {typing || !unloaded ? (
             <Giant
               key={typing ? "typing" : "figure"}
@@ -205,7 +208,7 @@ export function SetView({
           ) : (
             <div>
               <p className="text-title text-fig [@media(max-height:700px)]:text-figure">
-                {byFeel ? "A sensación" : "Sin peso"}
+                {byFeel ? "A sensación" : "Peso corporal"}
               </p>
               {byFeel ? (
                 <button
@@ -288,9 +291,9 @@ export function SetView({
         </dl>
       </div>
 
-      <div className="k-inverse mx-auto w-full max-w-[600px] flex-none rounded-t-2xl bg-field px-4 pt-4 pb-[calc(16px+var(--safe-bottom))] text-on [@media(max-height:700px)]:pt-3 [@media(max-height:700px)]:pb-[calc(10px+var(--safe-bottom))]">
+      <div className="k-inverse mx-auto w-full max-w-[600px] flex-none rounded-t-2xl bg-field px-4 pt-4 pb-[calc(16px+var(--safe-bottom))] text-on [@media(max-height:700px)]:pt-3 [@media(max-height:700px)]:pb-[calc(10px+var(--safe-bottom))] [@media(max-height:500px)]:flex [@media(max-height:500px)]:gap-4">
         {complete ? null : (
-          <div className="flex items-center justify-between px-1 pb-3.5 [@media(max-height:700px)]:pb-2.5">
+          <div className="flex items-center justify-between px-1 pb-3.5 [@media(max-height:700px)]:pb-2.5 [@media(max-height:500px)]:flex-1 [@media(max-height:500px)]:pb-0">
             <RepKey
               label={timed ? `Menos ${step} segundos` : "Una menos"}
               hidden={reps == null}
@@ -331,7 +334,7 @@ export function SetView({
             </RepKey>
           </div>
         )}
-        <div className="flex">
+        <div className="flex [@media(max-height:500px)]:flex-1">
           <Cta
             onClick={onDone}
             className="min-h-[72px] text-[28px] [@media(max-height:700px)]:min-h-16 [@media(max-height:700px)]:text-[24px]"
@@ -417,7 +420,9 @@ function Giant({
           className={cn("num relative -ml-[0.03em] after:absolute after:-inset-2", face)}
           style={size}
         >
-          {text}
+          {/* The digits' own box is taller than they are: only the button's
+              takes taps, or it would cover the sets above. */}
+          <span className="pointer-events-none">{text}</span>
         </button>
       )}
       <span className="flex-none text-[30px] leading-none font-bold tracking-[-0.02em]">

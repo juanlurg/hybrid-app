@@ -235,8 +235,6 @@ export async function RunDay({ athlete, view, item, outOfSeason }: DayProps) {
       : day.estimatedMinutes > 0
         ? { value: `${day.estimatedMinutes}′` }
         : null;
-  // An optional day whose week is written as rest: nothing to mark.
-  const nothingToDo = blocks.length === 0 && day.prescription !== "";
   const test = nextTest(athlete, day);
 
   const target = {
@@ -272,6 +270,7 @@ export async function RunDay({ athlete, view, item, outOfSeason }: DayProps) {
       {day.title}
     </Title>
   );
+  const early = day.date > today;
   const note = (
     <DayNotes
       athlete={athlete}
@@ -346,26 +345,37 @@ export async function RunDay({ athlete, view, item, outOfSeason }: DayProps) {
         perceivedEffort: log?.perceived_effort ?? null,
       }}
       notes={log?.notes ?? ""}
-      markLabel={
-        nothingToDo || outOfSeason || (!open && day.date > today)
+      mark={
+        outOfSeason || (!open && early)
           ? null
-          : open
-            ? "Marcar hecha"
-            : "Sí la hice"
+          : {
+              label: !open ? "Sí la hice" : early ? "La he hecho hoy" : "Marcar hecha",
+              quiet: early,
+            }
       }
       instead={
         outOfSeason ? (
           // Outside the season a run marks no plan day: it files as extra.
           <CtaLink href={`/extra/${today}`}>Añadir sesión</CtaLink>
-        ) : !open && day.date > today ? (
+        ) : !open && early ? (
           <p className="flex flex-1 items-center justify-center text-center text-note font-semibold text-mut">
             Se abre el {formatDayShort(view.days[0].day.date)}
           </p>
         ) : null
       }
       menu={menu}
-      head={head}
-      note={note}
+      head={
+        // Out of season it is about the plan, not about the run shown.
+        outOfSeason ? (
+          <>
+            {head}
+            {note}
+          </>
+        ) : (
+          head
+        )
+      }
+      note={outOfSeason ? null : note}
     >
       {body}
     </RunLog>

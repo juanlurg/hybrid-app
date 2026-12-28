@@ -761,6 +761,32 @@ async function main() {
       `prescribed ${await prescribed()} · ${JSON.stringify(afterTop)}`,
     );
 
+    // The row becomes another exercise. Correcting what was lifted before
+    // neither renames it nor hands its load to the newcomer.
+    await a.client
+      .from("program_exercises")
+      .update({ name: "Otro ejercicio", fixed_weight_kg: 20 })
+      .eq("id", followed!.id);
+    await accessoryFlush(followed!.rep_min);
+    const { data: keptSets } = await a.client
+      .from("set_logs")
+      .select("exercise_name, reps")
+      .eq("session_id", localId)
+      .eq("program_exercise_id", followed!.id);
+    check(
+      "a swapped exercise takes no load from the sets of the one before it",
+      (await prescribed()) === 20 &&
+        keptSets!.length === followed!.sets &&
+        keptSets!.every(
+          (l) => l.exercise_name === followed!.name && l.reps === followed!.rep_min,
+        ),
+      `prescribed ${await prescribed()} · ${JSON.stringify(keptSets)}`,
+    );
+    await a.client
+      .from("program_exercises")
+      .update({ name: followed!.name, fixed_weight_kg: followed!.fixed_weight_kg })
+      .eq("id", followed!.id);
+
     // The torso basic of the same day: its own lift, its own regression.
     const torso = exercisesA!.find(
       (e) =>

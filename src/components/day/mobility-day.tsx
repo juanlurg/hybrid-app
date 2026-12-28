@@ -1,6 +1,6 @@
-import { Check } from "lucide-react";
-
 import { loadMobility } from "@/app/(app)/movilidad/load-block";
+import { GROUP_LABEL } from "@/components/day-accents";
+import { isUnlogged, StateMark } from "@/components/day/day-band";
 import { DayMenu } from "@/components/day/day-menu";
 import { DayExtras, DayNotes } from "@/components/day/day-notes";
 import type { DayProps } from "@/components/day/day-screen";
@@ -13,15 +13,24 @@ import { formatDayFull, formatDayShort } from "@/lib/domain/calendar";
  * only ever done today, so any other date reads as a preview.
  */
 export async function MobilityDay({ athlete, view, item, outOfSeason }: DayProps) {
-  const { day, isToday, state } = item;
+  const { day } = item;
   const { today } = athlete;
-  const { items, completed } = await loadMobility(athlete, day.date);
+  const now = item.isToday || outOfSeason;
+  // Out of season the previewed day is months away; the ticks are today's.
+  const { items, completed } = await loadMobility(athlete, now ? today : day.date);
+  const state = !outOfSeason
+    ? item.state
+    : completed.length === 0
+      ? "planned"
+      : completed.length < items.length
+        ? "partial"
+        : "done";
   const groups = Map.groupBy(items, (i) => i.groupName);
 
   return (
     <>
       <div className="column flex-1 pb-4">
-        <Title over={formatDayFull(day.date)}>Movilidad</Title>
+        <Title over={formatDayFull(day.date)}>{GROUP_LABEL.mobility}</Title>
         <DayNotes
           athlete={athlete}
           view={view}
@@ -33,15 +42,11 @@ export async function MobilityDay({ athlete, view, item, outOfSeason }: DayProps
           <GiantFigure value={`${day.estimatedMinutes}′`} reservePx={118} />
           {state === "done" || state === "partial" ? (
             <span className="num flex flex-none items-center gap-1.5 pb-2 text-lead">
-              {state === "done" ? (
-                <>
-                  <Check aria-hidden size={26} strokeWidth={3.5} />
-                  Hecha
-                </>
-              ) : (
-                `${completed.length} de ${items.length}`
-              )}
+              <StateMark state={state} size={26} />
+              {state === "done" ? "Hecha" : `${completed.length} de ${items.length}`}
             </span>
+          ) : isUnlogged(item, today) && !outOfSeason ? (
+            <span className="flex-none pb-2 text-name text-mut">Sin apuntar</span>
           ) : null}
         </div>
 
@@ -58,7 +63,7 @@ export async function MobilityDay({ athlete, view, item, outOfSeason }: DayProps
       </div>
 
       <ActionBar>
-        {day.slot ? (
+        {day.slot && now ? (
           <DayMenu
             day={{
               phaseId: day.phaseId,
@@ -67,16 +72,16 @@ export async function MobilityDay({ athlete, view, item, outOfSeason }: DayProps
               week: day.week,
               dayIndex: day.dayIndex,
               sessionType: day.sessionType,
-              title: day.title,
+              title: GROUP_LABEL.mobility,
             }}
             state={state}
             canSkip={false}
-            isToday={isToday}
-            extraOn={outOfSeason ? today : day.date <= today ? day.date : null}
+            isToday={item.isToday}
+            extraOn={today}
             editHref={`/editor?fase=${view.phase.key}`}
           />
         ) : null}
-        {isToday || outOfSeason ? (
+        {now ? (
           <CtaLink
             href="/movilidad"
             tone={state === "done" ? "quiet" : "main"}
@@ -89,10 +94,19 @@ export async function MobilityDay({ athlete, view, item, outOfSeason }: DayProps
                 : "Empezar"}
           </CtaLink>
         ) : day.date > today ? (
-          <p className="flex flex-1 items-center justify-center text-center text-note font-semibold text-mut">
-            Se abre el {formatDayShort(day.date)}
-          </p>
-        ) : null}
+          <>
+            <CtaLink tone="quiet" href={`/editor?fase=${view.phase.key}`}>
+              Cambiar
+            </CtaLink>
+            <p className="flex flex-1 items-center justify-center text-center text-note font-semibold text-mut">
+              Se abre el {formatDayShort(day.date)}
+            </p>
+          </>
+        ) : (
+          <CtaLink tone="quiet" className="flex-1" href={`/extra/${day.date}`}>
+            Apuntar otra cosa
+          </CtaLink>
+        )}
       </ActionBar>
     </>
   );

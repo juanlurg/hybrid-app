@@ -18,8 +18,8 @@ export default async function GimnasioPage() {
           dumbbell_step_kg: Number(p.dumbbell_step_kg),
           pulley_step_kg: Number(p.pulley_step_kg),
           kettlebells_kg: p.kettlebells_kg.map(Number),
+          rounding_kg: Number(p.rounding_kg),
         }}
-        roundingKg={Number(p.rounding_kg)}
       />
     </Screen>
   );

@@ -1,9 +1,9 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition, type ReactNode } from "react";
 
+import { StateMark } from "@/components/day/day-band";
 import { GiantFigure } from "@/components/day/giant-figure";
 import { LogRunForm, asField, type LoggedRun } from "@/components/day/log-run-form";
 import { ActionBar, Cta, Problem, linkClass } from "@/components/ui/kit";
@@ -35,7 +35,7 @@ export function RunLog({
   status,
   figures,
   notes,
-  markLabel,
+  mark,
   instead,
   menu,
   head,
@@ -53,9 +53,10 @@ export function RunLog({
   figures: LoggedRun;
   /** The note that travelled with the log, kept as it came. */
   notes: string;
-  /** Null when it cannot be marked: a week to come, or nothing planned. */
-  markLabel: string | null;
-  /** What takes the place of the action then. */
+  /** Null when it cannot be marked: a week to come, or nothing planned.
+      Quiet before its day, when running it now is the exception. */
+  mark: { label: string; quiet: boolean } | null;
+  /** What takes the place of the action, whatever is logged. */
   instead: ReactNode;
   menu: ReactNode;
   head: ReactNode;
@@ -104,7 +105,7 @@ export function RunLog({
     });
   }
 
-  function mark() {
+  function markDone() {
     setUndoTo(status);
     save(figures);
   }
@@ -154,7 +155,7 @@ export function RunLog({
           ) : null}
           {run ? (
             <span className="flex flex-none items-center gap-1.5 pb-2 text-lead">
-              <Check aria-hidden size={26} strokeWidth={3.5} />
+              <StateMark state={partial ? "partial" : "done"} size={26} />
               {partial ? "En parte" : "Hecha"}
             </span>
           ) : null}
@@ -176,7 +177,9 @@ export function RunLog({
 
       <ActionBar>
         {menu}
-        {run ? (
+        {instead ? (
+          instead
+        ) : run ? (
           <Cta
             onClick={() => {
               setUndoTo(null);
@@ -187,13 +190,16 @@ export function RunLog({
               ? "Corregir datos"
               : "Añadir datos"}
           </Cta>
-        ) : markLabel ? (
-          <Cta disabled={pending} onClick={mark}>
-            {markLabel}
+        ) : mark ? (
+          <Cta
+            tone={mark.quiet ? "quiet" : "main"}
+            className="flex-1"
+            disabled={pending}
+            onClick={markDone}
+          >
+            {mark.label}
           </Cta>
-        ) : (
-          instead
-        )}
+        ) : null}
       </ActionBar>
 
       <Toast

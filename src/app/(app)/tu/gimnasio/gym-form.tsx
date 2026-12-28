@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { Chip, List } from "@/components/ui/kit";
+import { Chip, linkClass, List } from "@/components/ui/kit";
 import { Toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { formatWeight, round2 } from "@/lib/engine";
@@ -32,12 +32,14 @@ const BELLS = [8, 12, 16, 20, 24];
 const sizes = (shop: number[], owned: number[], sign: 1 | -1) =>
   [...new Set([...shop, ...owned])].sort((a, b) => sign * (a - b));
 
+/** "2,5 en 2,5 kg" */
+const inSteps = (kg: number) => `${formatWeight(kg)} en ${formatWeight(kg)} kg`;
+
 const toggled = <T,>(list: T[], item: T) =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 
 export function GymForm({
   initial,
-  roundingKg,
 }: {
   initial: {
     available_equipment: Kit[];
@@ -46,15 +48,15 @@ export function GymForm({
     dumbbell_step_kg: number;
     pulley_step_kg: number;
     kettlebells_kg: number[];
+    rounding_kg: number;
   };
-  roundingKg: number;
 }) {
   const { profile, save, change, error, clearError } = useProfile(initial);
-  const { plates_kg: plates, kettlebells_kg: bells } = profile;
+  const { plates_kg: plates, kettlebells_kg: bells, rounding_kg: stepKg } = profile;
   const has = (kit: Kit) => profile.available_equipment.includes(kit);
 
   const jumpKg = plates.length ? round2(Math.min(...plates) * 2) : null;
-  const coarse = jumpKg != null && jumpKg > roundingKg + 0.001;
+  const coarse = jumpKg != null && jumpKg > stepKg;
 
   return (
     <div className="column above-nav pt-6">
@@ -128,9 +130,18 @@ export function GymForm({
               {jumpKg == null
                 ? "Sin discos solo puedes cargar la barra vacía."
                 : coarse
-                  ? `Con estos discos el salto real es de ${formatWeight(jumpKg)} kg, y tus pesos van de ${formatWeight(roundingKg)} en ${formatWeight(roundingKg)}.`
-                  : `El salto más pequeño es de ${formatWeight(jumpKg)} kg.`}
+                  ? `Con estos discos no puedes cargar todos tus pesos, que van de ${inSteps(stepKg)}.`
+                  : `Tus pesos van de ${inSteps(stepKg)}.`}
             </p>
+            {jumpKg != null && jumpKg !== stepKg ? (
+              <button
+                type="button"
+                onClick={() => change({ rounding_kg: jumpKg })}
+                className={linkClass("num")}
+              >
+                Pasar a pesos de {inSteps(jumpKg)}
+              </button>
+            ) : null}
           </Group>
         </>
       ) : null}

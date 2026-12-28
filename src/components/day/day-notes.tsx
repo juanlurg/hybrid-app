@@ -153,18 +153,25 @@ export function DayNotes({ athlete, view, item, outOfSeason }: DayProps) {
   }
 
   // The plan's own order for a broken week decides what to recover: only
-  // suggest a missed day when it outranks what today already holds.
+  // suggest a missed day, or one left halfway, when it outranks what today already holds.
   if (isToday && view.phase.priority) {
     const rank = (d: WeekDay) => priorityRank(view.phase.priority, d.day);
     const recover = view.days
-      .filter((d) => d.state === "missed")
+      .filter(
+        (d) =>
+          d.state === "missed" || (d.state === "in_progress" && d.day.date < today),
+      )
       .sort((a, b) => rank(a) - rank(b))[0];
     const trains = day.group === "strength" || day.group === "run";
     if (recover && (!trains || day.optional || rank(recover) < rank(item))) {
       return (
         <Note
           className="mt-5"
-          title={`Te falta ${recover.day.title}`}
+          title={
+            recover.state === "missed"
+              ? `Te falta ${recover.day.title}`
+              : `${recover.day.title} está a medias`
+          }
           action={
             <Link href={dayHref(recover.day.date, today)} className={linkClass()}>
               Verla

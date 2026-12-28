@@ -471,8 +471,8 @@ export function CtaLink({
 /** Holds the screen's action above the tab bar while the page scrolls. */
 export function ActionBar({ children, className }: ComponentProps<"div">) {
   return (
-    <div className="sticky bottom-(--nav) z-10 mt-auto mb-(--nav) bg-field pt-2 pb-2 md:bottom-0 md:mb-0 md:pb-6">
-      <div className={cn("mx-auto flex w-full max-w-[600px] gap-2.5 px-4", className)}>
+    <div className="sticky bottom-(--nav) z-10 mt-auto mb-(--nav) border-t-2 border-line bg-field pt-2 pb-2 md:bottom-0 md:mb-0 md:pb-6">
+      <div className={cn("mx-auto flex w-full max-w-[600px] gap-2.5 px-[22px]", className)}>
         {children}
       </div>
     </div>

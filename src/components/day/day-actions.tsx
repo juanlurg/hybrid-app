@@ -33,28 +33,32 @@ export function DayActions({ athlete, view, item, outOfSeason }: DayProps) {
   }
 
   const closed = session && (state === "done" || state === "partial") ? session : null;
-  const summary = closed ? (
-    <CtaLink href={`/sesion/${closed.id}/resumen`}>Ver lo que hiciste</CtaLink>
-  ) : null;
-
   if (!thisWeek) {
     return (
       <ActionBar>
-        {summary ??
-          (day.date > today ? (
-            <>
-              <CtaLink tone="quiet" href={editHref}>
-                Cambiar
-              </CtaLink>
-              <p className="flex flex-1 items-center justify-center text-center text-note font-semibold text-mut">
-                Se abre el {formatDayShort(view.days[0].day.date)}
-              </p>
-            </>
-          ) : (
-            <CtaLink tone="quiet" className="flex-1" href={`/extra/${day.date}`}>
-              Apuntar otra cosa
+        {closed ? (
+          // The page already lists what was lifted.
+          <CtaLink
+            tone="quiet"
+            className="flex-1"
+            href={`/sesion/${closed.id}?corregir=1`}
+          >
+            Corregir
+          </CtaLink>
+        ) : day.date > today ? (
+          <>
+            <CtaLink tone="quiet" href={editHref}>
+              Cambiar
             </CtaLink>
-          ))}
+            <p className="flex flex-1 items-center justify-center text-center text-note font-semibold text-mut">
+              Se abre el {formatDayShort(view.days[0].day.date)}
+            </p>
+          </>
+        ) : (
+          <CtaLink tone="quiet" className="flex-1" href={`/extra/${day.date}`}>
+            Apuntar otra cosa
+          </CtaLink>
+        )}
       </ActionBar>
     );
   }
@@ -69,7 +73,9 @@ export function DayActions({ athlete, view, item, outOfSeason }: DayProps) {
         extraOn={outOfSeason ? today : day.date <= today ? day.date : null}
         editHref={editHref}
       />
-      {summary ?? (
+      {closed ? (
+        <CtaLink href={`/sesion/${closed.id}/resumen`}>Ver lo que hiciste</CtaLink>
+      ) : (
         <StartSessionButton day={target} existingSessionId={session?.id ?? null}>
           {state === "skipped"
             ? "Entrenar igualmente"

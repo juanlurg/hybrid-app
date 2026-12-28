@@ -80,6 +80,7 @@ Put `num` on anything numeric.
   `55′`) and how it stands. Days change by tapping them, never by swiping.
 - **Rows**: `List` + `Row`, hairlines and no boxes. A row that opens something
   has a chevron and is the target whole; a row with a control has no chevron.
+  An exercise of the day has none either: its weight needs the width.
 - **Action**: `ActionBar` with one `Cta`, 64px, and at most one `quiet` beside
   it. Everything else is a `Row` or `linkClass()`.
 - **Sheet**: a native dialog (`Sheet`, `SheetButton` from a server page) for
@@ -112,11 +113,11 @@ belongs to one of them and keeps that tab lit (`PRIMARY.owns` in
 | `/semana` | Hoy | The week unfolded out of the band: seven bands, ‹ › between weeks, "Cambiar la semana" |
 | `/movilidad` | Hoy | The mobility block, guided or as a list; `?activacion=1` is the 5′ before the bar |
 | `/extra/[fecha]` | Hoy | A session outside the plan — what it was, minutes, pulse, RPE, note; edit or delete |
-| `/sesion/[id]` | — | The runner. Set: the weight giant, its plates, − / + on the reps "Hecho" logs, and always what comes next ("Luego", or "Seguido" without rest) and the exercise after ("Después"). Rest: the clock, the RIR question, the next set. Never both. Under 700px of height the next exercise keeps its name and drops its detail |
+| `/sesion/[id]` | — | The runner. Set: the weight giant, its plates, − / + on the reps "Hecho" logs, and always what comes next ("Luego", or "Seguido" without rest) and the exercise after ("Después"). Rest: the clock, the RIR question, the next set. Never both. Under 700px of height the next exercise keeps its name and drops its detail. Left with nothing logged, the day goes back to planned; `?corregir=1` opens a closed session on its list; one whose plan is gone can only be closed |
 | `/sesion/[id]/resumen` | — | What was lifted, what changes next time and, on a re-test week, the RM that comes out |
 | `/temporada` | Temporada | Weeks to the race, the season drawn, the phases, strength, running, the last sessions, the next season |
 | `/temporada/sesiones` | Temporada | The whole log |
-| `/editor?fase=` | Temporada | The week of a phase: tap two days to swap them, the coach's proposals; `&sesion=` is one session's exercises |
+| `/editor?fase=` | Temporada | The week of a phase: the arrows of two days swap them, a strength day opens its exercises (`&sesion=`), the coach's proposals. `&desde=temporada` sends back there |
 | `/generar` | Temporada | AI program builder — brief in, preview (`?plan=`), explicit activation |
 | `/tu` | Tú | RMs, then the menu below |
 | `/tu/copia`, `/gimnasio`, `/pantalla`, `/carrera`, `/pesos`, `/cuenta` | Tú | One short screen each: the backup, equipment, session and theme, pulse and watch, how weights are worked out and every change to them, the account |

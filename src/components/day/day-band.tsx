@@ -5,17 +5,34 @@ import { GROUP_LABEL } from "@/components/day-accents";
 import { SyncStatus } from "@/components/sync-status";
 import { cn } from "@/lib/cn";
 import type { DayState, WeekDay, WeekView } from "@/lib/data/week";
-import { DAY_INITIALS, type IsoDate } from "@/lib/domain/calendar";
+import { DAY_INITIALS, formatDayFull, type IsoDate } from "@/lib/domain/calendar";
 import type { ResolvedDay } from "@/lib/domain/plan";
 
 export const STATE_LABEL: Record<DayState, string> = {
   planned: "",
   in_progress: "a medias",
   done: "hecha",
-  partial: "hecha en parte",
+  partial: "en parte",
   skipped: "saltada",
   missed: "sin hacer",
 };
+
+/** A check for done, a half for what stayed halfway, like the season's. */
+export function StateMark({ state, size }: { state: DayState; size: number }) {
+  if (state === "done") return <Check aria-hidden size={size} strokeWidth={3.5} />;
+  if (state !== "partial" && state !== "in_progress") return null;
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" width={size} height={size} className="flex-none">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="3.5" />
+      <path d="M3 12a9 9 0 0 0 18 0z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Mobility gone by without a tick. It is never owed, so never "sin hacer". */
+export function isUnlogged({ day, state }: WeekDay, today: IsoDate): boolean {
+  return day.group === "mobility" && state === "planned" && day.date < today;
+}
 
 /** Where a day of the plan lives. Today is the front page. */
 export function dayHref(date: IsoDate, today: IsoDate): string {
@@ -42,13 +59,15 @@ function DayTab({
 }) {
   const { day, state, isToday } = item;
   // Not done and not going to be: the tab keeps its outline and loses its fill.
-  const hollow = !open && (state === "missed" || state === "skipped");
+  const hollow =
+    !open && (state === "missed" || state === "skipped" || isUnlogged(item, today));
   return (
     <Link
       href={dayHref(day.date, today)}
       aria-current={open ? "date" : undefined}
       aria-label={[
-        `${day.dayLabel} ${day.dateLabel}`,
+        isToday ? "Hoy" : null,
+        formatDayFull(day.date),
         day.group === "mobility" ? GROUP_LABEL.mobility : day.title,
         STATE_LABEL[state],
       ]
@@ -66,9 +85,7 @@ function DayTab({
     >
       <span className="flex items-center gap-0.5 text-[13px] leading-none font-semibold">
         {isToday ? "Hoy" : DAY_INITIALS[day.dayIndex]}
-        {state === "done" || state === "partial" ? (
-          <Check aria-hidden size={13} strokeWidth={3.5} />
-        ) : null}
+        <StateMark state={state} size={13} />
       </span>
       <span className="num flex h-6 items-center text-[19px] leading-none font-extrabold tracking-[-0.02em]">
         {tabFigure(day)}

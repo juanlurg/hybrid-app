@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useOptimistic, useState } from "react";
 
 import {
   ActionBar,
   Cta,
-  CtaLink,
   Fold,
   List,
   Problem,
@@ -34,8 +34,6 @@ export interface PlanSession {
   title: string;
   /** What it asks for, to judge where it fits. */
   sub: string;
-  /** Exercises in it; only strength has them here. */
-  count: number;
   /** Weekdays that hold it, 0 = Monday. Empty: it is in no week. */
   days: number[];
 }
@@ -66,65 +64,111 @@ const list = (days: number[]) =>
 /** What a tap picked: a weekday, or a session that is on none. */
 type Pick = { day: number } | { loose: string };
 
+/**
+ * A day of the week. The arrows pick it to trade places, and take the whole
+ * band except where there is something to open: the exercises of a strength
+ * day, while nothing is picked.
+ */
 function Band({
   session,
   day,
   picked,
-  onClick,
+  picking,
+  href,
+  onPick,
 }: {
   session: PlanSession | undefined;
   day?: number;
   picked: boolean;
-  onClick: () => void;
+  /** Something is picked, this or another: any tap goes on with it. */
+  picking: boolean;
+  /** Its exercises. */
+  href?: string;
+  onPick: () => void;
 }) {
+  const title = session?.title ?? "Sin sesión";
+  const name = day == null ? title : `${DAY_NAMES[day]}, ${title}`;
+  const body = (
+    <>
+      {/* The day stands where /semana puts it. */}
+      <span className="-ml-2 w-12 flex-none text-center text-lead text-fig">
+        {day == null ? null : (
+          <>
+            <span aria-hidden>{DAY_INITIALS[day]}</span>
+            <span className="sr-only">{DAY_NAMES[day]}</span>
+          </>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-lead text-fig">{title}</span>
+        {session?.sub ? (
+          <span className="mt-0.5 block truncate text-note text-mut">
+            {session.sub}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+  const opens = href != null && !picking;
   return (
-    <button
-      type="button"
-      aria-pressed={picked}
-      onClick={onClick}
+    <div
       className={cn(
-        "block w-full border-t-2 border-line bg-field text-left first:border-t-0 focus-visible:-outline-offset-4",
+        "border-t-2 border-line bg-field first:border-t-0",
         `k-${session?.group ?? "rest"}`,
       )}
     >
-      <span className={cn("block bg-field text-on", picked && "k-inverse")}>
-        <span className="column flex min-h-17 items-center gap-4 py-2">
-          <span className="w-10 flex-none text-lead text-fig">
-            {day == null ? null : (
-              <>
-                <span aria-hidden>{DAY_INITIALS[day]}</span>
-                <span className="sr-only">{DAY_NAMES[day]}</span>
-              </>
-            )}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-lead text-fig">
-              {session?.title ?? "Sin sesión"}
-            </span>
-            {session?.sub ? (
-              <span className="mt-0.5 block truncate text-note text-mut">
-                {session.sub}
-              </span>
-            ) : null}
-          </span>
+      <div className={cn("relative bg-field text-on", picked && "k-inverse")}>
+        <div className="column flex min-h-17 items-center gap-4 py-2">
+          {opens ? (
+            <Link
+              href={href}
+              className="flex min-w-0 flex-1 items-center gap-4 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-4 focus-visible:after:outline-on"
+            >
+              {body}
+            </Link>
+          ) : (
+            body
+          )}
           {picked ? (
             <span className="flex-none text-note font-bold">
               {day == null ? "¿Qué día?" : "¿Por cuál?"}
             </span>
           ) : null}
-        </span>
-      </span>
-    </button>
+          <button
+            type="button"
+            aria-pressed={picked}
+            aria-label={
+              picked
+                ? `${name}: dejarlo donde está`
+                : !picking
+                  ? `Mover ${name}`
+                  : day == null
+                    ? `Poner ${name}`
+                    : `Cambiar por ${name}`
+            }
+            onClick={onPick}
+            className={cn(
+              "flex h-12 w-12 flex-none items-center justify-center rounded-md bg-well text-on",
+              opens ? "relative" : "after:absolute after:inset-0",
+            )}
+          >
+            <ArrowUpDown aria-hidden size={22} strokeWidth={2.75} />
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
 /**
- * The template week of a phase: tap two days and they trade places. With one
- * picked, the bar offers what else that day can be.
+ * The template week of a phase: two days trade places with their arrows, and
+ * a strength day opens its exercises. With a day picked, the bar offers what
+ * else it can be.
  */
 export function WeekEditor({
   phase,
   scope,
+  backHref,
   phases,
   sessions,
   sessionHref,
@@ -134,8 +178,10 @@ export function WeekEditor({
 }: {
   phase: { id: string; name: string };
   scope: string;
+  /** Where it was opened from. */
+  backHref: string;
   phases: Array<{
-    key: string;
+    href: string;
     name: string;
     dates: string;
     open: boolean;
@@ -149,9 +195,7 @@ export function WeekEditor({
   coach: CoachView;
 }) {
   const [pick, setPick] = useState<Pick | null>(null);
-  const [sheet, setSheet] = useState<"phase" | "exercises" | "other" | "coach" | null>(
-    null,
-  );
+  const [sheet, setSheet] = useState<"phase" | "other" | "coach" | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const { save, pending } = useSave((text) => setToast({ text }));
   const dismiss = useCallback(() => setToast(null), []);
@@ -162,7 +206,6 @@ export function WeekEditor({
   const loose = sessions.filter(
     (s) => (s.group === "strength" || s.group === "run") && !week.includes(s),
   );
-  const strength = sessions.filter((s) => s.group === "strength");
 
   const pickedDay = pick && "day" in pick ? pick.day : null;
   const picked =
@@ -221,12 +264,16 @@ export function WeekEditor({
     else setPick(picked === session ? null : { loose: session.id });
   }
 
+  const hrefOf = (s: PlanSession | undefined) =>
+    s?.group === "strength" ? sessionHref + encodeURIComponent(s.key) : undefined;
+  const hasCoach = coach.hasKey || coach.proposal != null || coach.applied != null;
+
   const blocking = warnings.filter((w) => w.blocking);
   const advice = warnings.filter((w) => !w.blocking);
 
   return (
     <Screen>
-      <TopBar title="Cambiar la semana" href="/semana" />
+      <TopBar title="Cambiar la semana" href={backHref} />
 
       <div className="column">
         <button
@@ -255,12 +302,13 @@ export function WeekEditor({
           </Problem>
         ))}
 
-        <p className="py-3 text-note font-semibold text-mut">
+        {/* Two lines whatever it says: the days never move between two taps. */}
+        <p className="min-h-17 py-3 text-note font-semibold text-mut">
           {!pick
-            ? "Toca dos días para cambiarlos entre sí."
+            ? "Toca un día de fuerza para ver sus ejercicios, o las flechas para cambiar dos días entre sí."
             : "loose" in pick
-              ? "Ahora toca el día en el que la quieres."
-              : "Ahora toca el día con el que se cambia."}
+              ? "Ahora toca el día en el que la quieres, o la misma sesión para dejarla."
+              : "Ahora toca el día con el que se cambia, o el mismo para dejarlo."}
         </p>
       </div>
 
@@ -271,7 +319,9 @@ export function WeekEditor({
             day={day}
             session={session}
             picked={pickedDay === day}
-            onClick={() => tapDay(day)}
+            picking={pick != null}
+            href={hrefOf(session)}
+            onPick={() => tapDay(day)}
           />
         ))}
         {loose.length > 0 ? (
@@ -284,14 +334,16 @@ export function WeekEditor({
                 key={s.id}
                 session={s}
                 picked={pickedDay == null && picked === s}
-                onClick={() => tapLoose(s)}
+                picking={pick != null}
+                href={hrefOf(s)}
+                onPick={() => tapLoose(s)}
               />
             ))}
           </>
         ) : null}
       </div>
 
-      <div className="column pt-2 pb-6">
+      <div className={cn("column pt-2", pickedDay != null || hasCoach ? "pb-6" : "above-nav")}>
         <List>
           {advice.length > 0 ? (
             <Fold
@@ -320,32 +372,23 @@ export function WeekEditor({
         </List>
       </div>
 
-      <ActionBar>
-        {picked?.group === "strength" ? (
-          <CtaLink href={sessionHref + encodeURIComponent(picked.key)}>
-            Ejercicios
-          </CtaLink>
-        ) : pickedDay != null ? (
+      {pickedDay != null ? (
+        <ActionBar>
           <Cta onClick={() => setSheet("other")}>Poner otra sesión</Cta>
-        ) : (
-          <Cta onClick={() => setSheet("exercises")}>Ejercicios</Cta>
-        )}
-        {picked?.group === "strength" && pickedDay != null ? (
-          <Cta tone="quiet" onClick={() => setSheet("other")}>
-            Otra sesión
+        </ActionBar>
+      ) : hasCoach ? (
+        <ActionBar>
+          <Cta tone="quiet" className="flex-1" onClick={() => setSheet("coach")}>
+            Tu entrenador
           </Cta>
-        ) : !pick && (coach.hasKey || coach.proposal || coach.applied) ? (
-          <Cta tone="quiet" onClick={() => setSheet("coach")}>
-            Entrenador
-          </Cta>
-        ) : null}
-      </ActionBar>
+        </ActionBar>
+      ) : null}
 
       <Sheet open={sheet === "phase"} onClose={() => setSheet(null)} title="¿Qué fase?">
         <List>
           {phases.map((p) => (
             <Row
-              key={p.key}
+              key={p.href}
               title={p.name}
               sub={p.dates}
               value={p.current ? "ahora" : null}
@@ -359,25 +402,7 @@ export function WeekEditor({
                 />
               }
               chevron={false}
-              href={p.current ? "/editor" : `/editor?fase=${encodeURIComponent(p.key)}`}
-            />
-          ))}
-        </List>
-      </Sheet>
-
-      <Sheet
-        open={sheet === "exercises"}
-        onClose={() => setSheet(null)}
-        title="Ejercicios"
-      >
-        <List>
-          {strength.map((s) => (
-            <Row
-              key={s.id}
-              title={s.title}
-              sub={s.sub}
-              value={s.days.length > 0 ? list(s.days) : "sin día"}
-              href={sessionHref + encodeURIComponent(s.key)}
+              href={p.href}
             />
           ))}
         </List>

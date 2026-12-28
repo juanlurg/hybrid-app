@@ -433,6 +433,8 @@ dialog.sheet::backdrop {
   dialog.sheet {
     margin: auto;
     border-radius: 30px;
+    /* Over the column it came from, not over the window: half the rail. */
+    translate: 108px;
   }
 }
 

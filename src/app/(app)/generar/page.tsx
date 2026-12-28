@@ -55,7 +55,7 @@ export default async function GenerarPage({
             La app no tiene conexión con la IA que la diseña. Tu plan sigue
             igual y puedes cambiar a mano sus días y sus ejercicios.
           </p>
-          <Link href="/editor" className={linkClass("mt-3")}>
+          <Link href="/editor?desde=temporada" className={linkClass("mt-3")}>
             Cambiar la semana
           </Link>
         </div>

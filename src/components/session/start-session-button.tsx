@@ -38,8 +38,9 @@ export function StartSessionButton({
         start(async () => {
           // Local-first: the session exists on this device before any
           // network happens; the flush lands it (and may hand back the
-          // canonical id if another device already opened it).
-          const localId = crypto.randomUUID();
+          // canonical id if another device already opened it). A day opened
+          // and left before keeps its row.
+          const localId = existingSessionId ?? crypto.randomUUID();
           const startedAt = new Date().toISOString();
           await putLocalSession(createLocalSession(localId, day, startedAt));
           await enqueueOp({
@@ -51,9 +52,7 @@ export function StartSessionButton({
           const res = await flush();
           const canonical =
             res?.results?.find((r) => r.localSessionId === localId)
-              ?.canonicalSessionId ??
-            existingSessionId ??
-            localId;
+              ?.canonicalSessionId ?? localId;
           router.push(`/sesion/${canonical}`);
         })
       }

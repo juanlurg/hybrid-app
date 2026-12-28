@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { linkClass, List, Row, Section } from "@/components/ui/kit";
@@ -98,11 +99,11 @@ export function StrengthSection({ lifts }: { lifts: LiftProgress[] }) {
                   </span>
                   <Trend
                     values={l.trend}
-                    width={72}
+                    width={56}
                     height={32}
-                    className="h-8 w-[72px] flex-none text-fig"
+                    className="h-8 w-14 flex-none text-fig"
                   />
-                  <span className="num min-w-[108px] flex-none text-right text-name whitespace-nowrap">
+                  <span className="num min-w-[100px] flex-none text-right text-name whitespace-nowrap">
                     {l.best ? (
                       <>
                         <span className="text-fig">
@@ -129,6 +130,12 @@ export function StrengthSection({ lifts }: { lifts: LiftProgress[] }) {
                       </span>
                     )}
                   </span>
+                  <ChevronRight
+                    aria-hidden
+                    size={20}
+                    strokeWidth={2.5}
+                    className="-mr-1 -ml-1.5 flex-none text-mut"
+                  />
                 </>
               }
             >
