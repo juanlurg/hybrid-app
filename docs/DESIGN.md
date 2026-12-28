@@ -26,6 +26,11 @@ resolves the athlete's preference against `prefers-color-scheme` and stamps
 `THEME_COLOR` there is the band's ink and must match `k-ink`. `ThemeToggle`
 writes the override to `localStorage`; "sistema" removes the key.
 
+Strength is saffron or, for who finds it loud, lilac: `StrengthColorToggle`
+stamps `data-strength="lila"` the same way, per device, and `--strength-*` and
+`--hue-strength` are all it swaps. Another choice has to stay apart from the
+other three hues in both themes.
+
 ## Fields (defined in `src/app/globals.css`)
 
 `Screen kind` puts `k-strength`, `k-run`, `k-mobility`, `k-rest` or `k-paper` on

@@ -3,7 +3,13 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { Segmented } from "@/components/ui/kit";
-import { THEME_COLOR, THEME_KEY, type ThemePref } from "@/lib/theme";
+import {
+  STRENGTH_KEY,
+  THEME_COLOR,
+  THEME_KEY,
+  type StrengthColor,
+  type ThemePref,
+} from "@/lib/theme";
 
 const OPTIONS: Array<{ value: ThemePref; label: string }> = [
   { value: "light", label: "Claro" },
@@ -11,8 +17,13 @@ const OPTIONS: Array<{ value: ThemePref; label: string }> = [
   { value: "system", label: "Sistema" },
 ];
 
-/* The preference lives in localStorage, so it is an external store: the
-   control reads it rather than mirroring it into React state. */
+const STRENGTH_OPTIONS: Array<{ value: StrengthColor; label: string }> = [
+  { value: "amarillo", label: "Amarillo" },
+  { value: "lila", label: "Lila" },
+];
+
+/* Both preferences live in localStorage, so it is an external store: the
+   controls read it rather than mirroring it into React state. */
 const listeners = new Set<() => void>();
 
 function subscribe(onChange: () => void) {
@@ -69,4 +80,32 @@ export function ThemeToggle() {
   }
 
   return <Segmented value={pref} options={OPTIONS} onChange={choose} />;
+}
+
+function readStrength(): StrengthColor {
+  return localStorage.getItem(STRENGTH_KEY) === "lila" ? "lila" : "amarillo";
+}
+
+/** Stamped before first paint too, by the same script. */
+export function StrengthColorToggle() {
+  const color = useSyncExternalStore<StrengthColor>(
+    subscribe,
+    readStrength,
+    () => "amarillo",
+  );
+
+  function choose(next: StrengthColor) {
+    if (next === "lila") {
+      localStorage.setItem(STRENGTH_KEY, next);
+      document.documentElement.dataset.strength = next;
+    } else {
+      localStorage.removeItem(STRENGTH_KEY);
+      delete document.documentElement.dataset.strength;
+    }
+    for (const notify of listeners) notify();
+  }
+
+  return (
+    <Segmented value={color} options={STRENGTH_OPTIONS} onChange={choose} />
+  );
 }

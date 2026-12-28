@@ -49,7 +49,7 @@ const BUDGET: Record<string, { taps: number; words: number }> = {
   "/editor": { taps: 15, words: 95 },
   "/tu": { taps: 12, words: 80 },
   "/tu/gimnasio": { taps: 25, words: 70 },
-  "/tu/pantalla": { taps: 11, words: 60 },
+  "/tu/pantalla": { taps: 12, words: 60 },
   "/tu/carrera": { taps: 6, words: 95 },
   "/tu/pesos": { taps: 7, words: 115 },
   "/tu/copia": { taps: 3, words: 40 },

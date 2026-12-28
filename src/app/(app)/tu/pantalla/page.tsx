@@ -1,4 +1,4 @@
-import { ThemeToggle } from "@/components/theme-toggle";
+import { StrengthColorToggle, ThemeToggle } from "@/components/theme-toggle";
 import { Screen, TopBar } from "@/components/ui/kit";
 import { requireAthlete } from "@/lib/data/athlete";
 
@@ -14,6 +14,14 @@ export default async function PantallaPage() {
         <h2 className="text-lead">Tema</h2>
         <div className="mt-3">
           <ThemeToggle />
+        </div>
+        <h2 className="mt-8 flex items-center gap-3 text-lead">
+          Color de fuerza
+          {/* This screen is paper: the mark is where the choice shows. */}
+          <span aria-hidden className="k-strength size-6 rounded-sm bg-tab-on" />
+        </h2>
+        <div className="mt-3">
+          <StrengthColorToggle />
         </div>
         <h2 className="mt-8 text-lead">Mientras entrenas</h2>
         <SessionForm
