@@ -2,7 +2,7 @@
 
 /* ──────────────────────────────────────────────────────────────
    Bloques — colour is the kind of day.
-   A screen sits on a field: saffron for strength, blue for running,
+   A screen sits on a field: saffron (or lilac) for strength, blue for running,
    pink for mobility, green for rest, paper for everything that is not
    a day. In dark the ground is near-black and only figures, tabs and
    buttons keep the colour. Gabarito throughout.
@@ -91,6 +91,12 @@
     --hue-run: #2b3ff0;
     --hue-mobility: #ec6ba8;
     --hue-rest: #0b6b4f;
+
+    --strength-field: #ffc01e;
+    --strength-mut: #4a3a2e;
+    --strength-well: #f0aa00;
+    --strength-line: #e09f00;
+    --strength-inv-mut: #e9c873;
   }
   [data-theme="dark"] {
     color-scheme: dark;
@@ -99,6 +105,20 @@
     --hue-run: #9dabff;
     --hue-mobility: #ff9cc7;
     --hue-rest: #58c79d;
+  }
+
+  /* The athlete's own colour for strength; saffron is the absence of it. */
+  [data-strength="lila"] {
+    --hue-strength: #a274e6;
+
+    --strength-field: #d8c0f8;
+    --strength-mut: #46355f;
+    --strength-well: #c0a2f0;
+    --strength-line: #b696e8;
+    --strength-inv-mut: #c9b3e8;
+  }
+  [data-theme="dark"][data-strength="lila"] {
+    --hue-strength: #dcc4fa;
   }
 
   /*
@@ -144,27 +164,27 @@
   }
   .k-strength,
   .shell:where(:has(.screen.k-strength)) {
-    --field: #ffc01e;
+    --field: var(--strength-field);
     --on: #1e1236;
-    --mut: #4a3a2e;
-    --well: #f0aa00;
-    --line: #e09f00;
+    --mut: var(--strength-mut);
+    --well: var(--strength-well);
+    --line: var(--strength-line);
     --fig: #1e1236;
     --cta: #1e1236;
-    --on-cta: #ffc01e;
+    --on-cta: var(--strength-field);
     --alert: #7d1200;
-    --edge: #ffc01e;
-    --tab: #ffc01e;
+    --edge: var(--strength-field);
+    --tab: var(--strength-field);
     --on-tab: #1e1236;
-    --tab-on: #ffc01e;
+    --tab-on: var(--strength-field);
     --on-tab-on: #1e1236;
-    --tab-out: #ffc01e;
+    --tab-out: var(--strength-field);
     --inv-field: #1e1236;
-    --inv-on: #ffc01e;
-    --inv-mut: #e9c873;
+    --inv-on: var(--strength-field);
+    --inv-mut: var(--strength-inv-mut);
     --inv-well: #382a55;
-    --inv-fig: #ffc01e;
-    --inv-cta: #ffc01e;
+    --inv-fig: var(--strength-field);
+    --inv-cta: var(--strength-field);
     --inv-on-cta: #1e1236;
     --inv-alert: #ffb3a8;
   }
@@ -293,7 +313,7 @@
     --alert: #ff9a8a;
   }
   [data-theme="dark"] :is(.k-strength, .shell:where(:has(.screen.k-strength))) {
-    --hue: #ffcb45;
+    --hue: var(--hue-strength);
   }
   [data-theme="dark"] :is(.k-run, .shell:where(:has(.screen.k-run))) {
     --hue: #9dabff;
