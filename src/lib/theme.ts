@@ -2,8 +2,8 @@ export type ThemePref = "system" | "light" | "dark";
 
 export const THEME_KEY = "bloques:theme";
 
-/** Page colour per theme — also what the browser chrome is tinted with. */
-export const THEME_COLOR = { light: "#f2e9e3", dark: "#1c1917" } as const;
+/** The band's colour per theme — what the browser chrome is tinted with. */
+export const THEME_COLOR = { light: "#1e1236", dark: "#0d0a14" } as const;
 
 /**
  * Runs as the first thing in the body, before anything paints: resolves

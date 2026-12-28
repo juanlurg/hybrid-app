@@ -1,72 +1,64 @@
+import { cn } from "@/lib/cn";
 import { formatWeight } from "@/lib/engine";
 
-/*
- * One side of the bar, drawn: sleeve stub, the plates from heaviest in,
- * then the collar. Bigger plates are taller and warmer, so the heavy
- * end of the load reads before the numbers do.
- */
-const HEIGHT: Record<string, number> = {
-  "25": 44,
-  "20": 40,
-  "15": 36,
-  "10": 31,
-  "5": 24,
-  "2.5": 19,
-  "1.25": 15,
+/** How tall and wide each disc is drawn; the kg on it does the telling. */
+const DISC: Record<string, { height: string; width: number }> = {
+  "25": { height: "100%", width: 46 },
+  "20": { height: "95%", width: 46 },
+  "15": { height: "84%", width: 46 },
+  "10": { height: "73%", width: 44 },
+  "5": { height: "60%", width: 40 },
+  "2.5": { height: "50%", width: 40 },
+  "1.25": { height: "42%", width: 42 },
 };
 
-function plateColour(kg: number, onPanel: boolean): string {
-  if (kg >= 25) return onPanel ? "var(--plate-25)" : "var(--clay-dim)";
-  if (kg >= 20) return onPanel ? "var(--plate-20)" : "var(--clay-line)";
-  if (kg >= 15) return onPanel ? "var(--plate-15)" : "#d76e3f";
-  if (kg >= 10) return onPanel ? "color-mix(in srgb, var(--on-panel) 85%, transparent)" : "var(--panel)";
-  if (kg >= 5) return onPanel ? "color-mix(in srgb, var(--on-panel) 60%, transparent)" : "var(--faint)";
-  if (kg >= 2.5) return onPanel ? "color-mix(in srgb, var(--on-panel) 45%, transparent)" : "var(--ghost)";
-  return onPanel
-    ? "color-mix(in srgb, var(--on-panel) 30%, transparent)"
-    : "var(--hairline)";
-}
-
+/**
+ * One end of the bar as it has to be loaded: the collar, the discs from the
+ * heaviest in, each with its kg on it, and what is left of the sleeve. No
+ * discs draws the empty bar.
+ */
 export function PlateBar({
   perSide,
-  onPanel = false,
-  scale = 1,
+  className,
 }: {
   perSide: number[];
-  onPanel?: boolean;
-  scale?: number;
+  /** Its height; the discs are a share of it. */
+  className?: string;
 }) {
-  const bar = onPanel ? "color-mix(in srgb, var(--on-panel) 30%, transparent)" : "var(--ghost)";
+  const crowded = perSide.length > 4;
   return (
     <div
-      aria-hidden
-      className="flex items-center gap-[3px]"
-      style={{ height: 44 * scale }}
+      role="img"
+      aria-label={
+        perSide.length
+          ? `${perSide.map(formatWeight).join(" + ")} por lado`
+          : "Solo la barra"
+      }
+      className={cn("flex min-w-0 items-center", className)}
     >
+      <span className="h-3.5 w-3.5 flex-none bg-fig" />
+      <span className="h-[42%] w-2 flex-none rounded-[3px] bg-fig" />
+      {perSide.map((kg, i) => {
+        const disc = DISC[String(kg)] ?? DISC["1.25"];
+        return (
+          <span
+            key={i}
+            className={cn(
+              "num ml-[3px] flex min-w-6 items-center justify-center rounded-sm bg-fig font-extrabold tracking-[-0.03em] text-field",
+              crowded ? "text-[13px]" : kg >= 10 ? "text-[20px]" : "text-[16px]",
+            )}
+            style={{ height: disc.height, flex: `0 1 ${disc.width}px` }}
+          >
+            {formatWeight(kg)}
+          </span>
+        );
+      })}
       <span
-        className="rounded-[2px]"
-        style={{ width: 5 * scale, height: 8 * scale, background: bar }}
-      />
-      {perSide.map((kg, i) => (
-        <span
-          key={i}
-          className="rounded-[3px]"
-          style={{
-            width: 8 * scale,
-            height: (HEIGHT[String(kg)] ?? 15) * scale,
-            background: plateColour(kg, onPanel),
-          }}
-        />
-      ))}
-      <span
-        className="rounded-[2px]"
-        style={{ width: 16 * scale, height: 6 * scale, background: bar }}
+        className={cn(
+          "ml-[3px] h-3.5 flex-none rounded-r-[5px] bg-fig",
+          perSide.length ? "w-4" : "w-28",
+        )}
       />
     </div>
   );
-}
-
-/** "20 + 20 + 10 por lado" */
-export function perSideLabel(perSide: number[]): string {
-  return `${perSide.map((p) => formatWeight(p)).join(" + ")} por lado`;
 }

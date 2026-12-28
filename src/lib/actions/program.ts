@@ -5,12 +5,24 @@ import { revalidatePath } from "next/cache";
 import { loadAthlete } from "@/lib/data/athlete";
 import { queueWatchSync } from "@/lib/data/watch-sync";
 import { createClient } from "@/lib/supabase/server";
-import { formatWeight, nextLoadableWeight, roundToStep } from "@/lib/engine";
+import { formatWeight, loadableWeight, roundToStep } from "@/lib/engine";
 import { seedWeightKg, TIMED_SLUGS } from "@/lib/domain/catalog";
+import type { ProgramExerciseRow } from "@/lib/domain/plan";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Result = { ok: boolean; error?: string };
-type LoadMode = Database["public"]["Enums"]["load_mode"];
+
+const NO_SESSION: Result = { ok: false, error: "Sin sesión iniciada." };
+const BASIC_STAYS: Result = {
+  ok: false,
+  error: "El básico no se cambia ni se quita: de él salen los pesos del día.",
+};
+
+/** The athlete reads what happened; the log, why. */
+function saveFailed(error: { message: string }): Result {
+  console.error("[program] save failed", { message: error.message });
+  return { ok: false, error: "No se ha podido guardar. Inténtalo otra vez." };
+}
 
 async function guard() {
   const athlete = await loadAthlete();
@@ -26,231 +38,252 @@ function ownsSlot(
   return athlete.ctx.slots.some((s) => s.id === slotId);
 }
 
-export async function setExerciseSets(
-  exerciseId: string,
-  delta: number,
-): Promise<Result> {
-  const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
-  const row = athlete.ctx.exercises.find((e) => e.id === exerciseId);
-  if (!row) return { ok: false, error: "Ejercicio no encontrado." };
-
-  const next = Math.max(1, Math.min(12, row.sets + delta));
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("program_exercises")
-    .update({ sets: next })
-    .eq("id", exerciseId);
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/", "layout");
-  return { ok: true };
-}
-
 /**
- * One notch up or down on an accessory's prescribed load — a weight its
- * equipment can rack. The basic's comes from its RM, never from here.
+ * Sets, reps, rest and pinned load of one row, saved together. The basic's
+ * load comes from its RM, never from here; an accessory's lands on what its
+ * equipment can rack.
  */
-export async function stepExerciseWeight(
+export async function updateExercise(
   exerciseId: string,
-  direction: 1 | -1,
+  patch: {
+    sets: number;
+    repMin: number;
+    repMax: number;
+    restSeconds: number;
+    fixedWeightKg: number | null;
+  },
 ): Promise<Result> {
   const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
+  if (!athlete) return NO_SESSION;
   const row = athlete.ctx.exercises.find((e) => e.id === exerciseId);
-  if (!row || row.load_mode === "engine" || row.fixed_weight_kg == null) {
-    return { ok: false, error: "Ese ejercicio no lleva un peso fijo." };
+  if (!row) return { ok: false, error: "Ese ejercicio ya no está en el plan." };
+  if (patch.repMax < patch.repMin) {
+    return { ok: false, error: "El rango de reps está invertido." };
   }
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("program_exercises")
     .update({
-      fixed_weight_kg: nextLoadableWeight(
-        Number(row.fixed_weight_kg),
-        direction,
-        row.equipment,
-        athlete.config,
-      ),
+      sets: Math.max(1, Math.min(12, patch.sets)),
+      rep_min: Math.max(1, patch.repMin),
+      rep_max: patch.repMax,
+      rest_seconds: Math.max(0, patch.restSeconds),
+      ...(row.load_mode !== "engine" && patch.fixedWeightKg != null
+        ? {
+            fixed_weight_kg: Math.max(
+              0,
+              loadableWeight(patch.fixedWeightKg, row.equipment, athlete.config),
+            ),
+          }
+        : {}),
     })
     .eq("id", exerciseId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return saveFailed(error);
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-export async function updateExercise(
-  exerciseId: string,
-  patch: {
-    name?: string;
-    sets?: number;
-    repMin?: number;
-    repMax?: number;
-    restSeconds?: number;
-    notes?: string;
-    loadMode?: LoadMode;
-    fixedWeightKg?: number | null;
-  },
-): Promise<Result> {
-  const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
-  const row = athlete.ctx.exercises.find((e) => e.id === exerciseId);
-  if (!row) return { ok: false, error: "Ejercicio no encontrado." };
-
-  const repMin = patch.repMin ?? row.rep_min;
-  const repMax = patch.repMax ?? row.rep_max;
-  if (repMax < repMin) return { ok: false, error: "El rango de reps está invertido." };
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("program_exercises")
-    .update({
-      ...(patch.name !== undefined ? { name: patch.name } : {}),
-      ...(patch.sets !== undefined
-        ? { sets: Math.max(1, Math.min(12, patch.sets)) }
-        : {}),
-      rep_min: repMin,
-      rep_max: repMax,
-      ...(patch.restSeconds !== undefined
-        ? { rest_seconds: Math.max(0, patch.restSeconds) }
-        : {}),
-      ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
-      ...(patch.loadMode !== undefined ? { load_mode: patch.loadMode } : {}),
-      ...(patch.fixedWeightKg !== undefined
-        ? { fixed_weight_kg: patch.fixedWeightKg }
-        : {}),
-    })
-    .eq("id", exerciseId);
-
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/", "layout");
-  return { ok: true };
-}
-
+/**
+ * One place up or down. Exercises tied in a superset travel as one: they are
+ * a superset only while they are neighbours.
+ */
 export async function moveExercise(
   exerciseId: string,
   direction: -1 | 1,
 ): Promise<Result> {
   const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
+  if (!athlete) return NO_SESSION;
   const row = athlete.ctx.exercises.find((e) => e.id === exerciseId);
-  if (!row) return { ok: false, error: "Ejercicio no encontrado." };
+  if (!row) return { ok: false, error: "Ese ejercicio ya no está en el plan." };
 
   const siblings = athlete.ctx.exercises
     .filter((e) => e.slot_id === row.slot_id)
     .sort((a, b) => a.position - b.position);
-  const index = siblings.findIndex((e) => e.id === exerciseId);
-  const target = index + direction;
-  if (target < 0 || target >= siblings.length) return { ok: true };
+  const groups: ProgramExerciseRow[][] = [];
+  for (const e of siblings) {
+    const last = groups.at(-1);
+    if (e.superset_group != null && last?.[0].superset_group === e.superset_group) {
+      last.push(e);
+    } else groups.push([e]);
+  }
+  const g = groups.findIndex((group) => group.includes(row));
+  const inside = groups[g].indexOf(row) + direction;
+  if (inside >= 0 && inside < groups[g].length) {
+    const from = inside - direction;
+    [groups[g][from], groups[g][inside]] = [groups[g][inside], groups[g][from]];
+  } else {
+    const target = g + direction;
+    if (target < 0 || target >= groups.length) return { ok: true };
+    [groups[g], groups[target]] = [groups[target], groups[g]];
+  }
+  const moved = groups
+    .flat()
+    .map((e, i) => ({ ...e, position: siblings[i].position }))
+    .filter((e, i) => e.id !== siblings[i].id);
 
-  const other = siblings[target];
   const supabase = await createClient();
-
-  // Park one row out of the way: (slot_id, position) has no unique index,
-  // but keeping positions distinct keeps the ordering stable.
-  await supabase
-    .from("program_exercises")
-    .update({ position: -1 })
-    .eq("id", row.id);
-  await supabase
-    .from("program_exercises")
-    .update({ position: row.position })
-    .eq("id", other.id);
   const { error } = await supabase
     .from("program_exercises")
-    .update({ position: other.position })
-    .eq("id", row.id);
-
-  if (error) return { ok: false, error: error.message };
+    .upsert(moved, { onConflict: "id" });
+  if (error) return saveFailed(error);
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
 export async function deleteExercise(exerciseId: string): Promise<Result> {
   const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
+  if (!athlete) return NO_SESSION;
   const row = athlete.ctx.exercises.find((e) => e.id === exerciseId);
-  if (!row) return { ok: false, error: "Ejercicio no encontrado." };
-  if (row.is_primary)
-    return {
-      ok: false,
-      error:
-        "El básico del día no se puede borrar: es lo que dispara la regla de regresión. Cámbialo por otro ejercicio.",
-    };
+  if (!row) return { ok: false, error: "Ese ejercicio ya no está en el plan." };
+  if (row.is_primary) return BASIC_STAYS;
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("program_exercises")
     .delete()
     .eq("id", exerciseId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return saveFailed(error);
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-export async function addExercise(
-  slotId: string,
-  input?: { name?: string; exerciseId?: string | null },
-): Promise<Result> {
+/**
+ * Put a row back exactly as it was — the undo of a change, a swap or a
+ * delete, the coach's included. Deleting it cut its logged sets loose (`on
+ * delete set null`), and the same id does not bring them back, so they are
+ * tied again by name.
+ */
+export async function restoreExercise(row: ProgramExerciseRow): Promise<Result> {
   const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
-  if (!ownsSlot(athlete, slotId)) return { ok: false, error: "Sesión no encontrada." };
-
-  const siblings = athlete.ctx.exercises.filter((e) => e.slot_id === slotId);
-  const position = siblings.reduce((max, e) => Math.max(max, e.position), 0) + 1;
-
-  const supabase = await createClient();
-
-  // From the catalogue: the row carries its own load mode, equipment and
-  // rest, and gets a rackable starting weight instead of a "—".
-  if (input?.exerciseId) {
-    const { data: cat } = await supabase
-      .from("exercises")
-      .select("id, slug, name, modality, equipment, default_rest_seconds")
-      .eq("id", input.exerciseId)
-      .maybeSingle();
-    if (!cat) return { ok: false, error: "Ejercicio no encontrado en el catálogo." };
-
-    const fixed =
-      cat.modality === "fixed"
-        ? seedWeightKg(cat.equipment, athlete.config)
-        : cat.modality === "weighted_bodyweight"
-          ? 0
-          : null;
-
-    const { error } = await supabase.from("program_exercises").insert({
-      slot_id: slotId,
-      position,
-      exercise_id: cat.id,
-      name: input.name ?? cat.name,
-      sets: 3,
-      rep_min: 8,
-      rep_max: 10,
-      rest_seconds: cat.default_rest_seconds,
-      load_mode: cat.modality,
-      fixed_weight_kg: fixed,
-      effort: TIMED_SLUGS.has(cat.slug) ? "seconds" : "reps",
-      equipment: cat.equipment,
-    });
-    if (error) return { ok: false, error: error.message };
-    revalidatePath("/", "layout");
-    return { ok: true };
+  if (!athlete) return NO_SESSION;
+  if (!ownsSlot(athlete, row.slot_id)) {
+    return { ok: false, error: "Sesión no encontrada." };
   }
 
-  const { error } = await supabase.from("program_exercises").insert({
-    slot_id: slotId,
-    position,
-    exercise_id: null,
-    name: input?.name ?? "Ejercicio nuevo",
-    sets: 3,
-    rep_min: 8,
-    rep_max: 10,
-    rest_seconds: 90,
-    load_mode: "fixed",
-    fixed_weight_kg: 10,
-  });
-  if (error) return { ok: false, error: error.message };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("program_exercises")
+    .upsert(row, { onConflict: "id" });
+  if (error) return saveFailed(error);
+
+  const { data: sessions } = await supabase
+    .from("sessions")
+    .select("id")
+    .eq("user_id", athlete.userId)
+    .eq("slot_id", row.slot_id);
+  await supabase
+    .from("set_logs")
+    .update({ program_exercise_id: row.id })
+    .eq("user_id", athlete.userId)
+    .is("program_exercise_id", null)
+    .eq("exercise_name", row.name)
+    .in("session_id", (sessions ?? []).map((s) => s.id));
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/**
+ * What a catalogue entry brings to an accessory row: its own load mode and
+ * equipment, and a rackable starting weight instead of a "—". Only a basic
+ * takes its load from an RM, so a barbell lift lands here pinned.
+ */
+async function fromCatalog(
+  catalogId: string,
+  athlete: NonNullable<Awaited<ReturnType<typeof loadAthlete>>>,
+) {
+  const supabase = await createClient();
+  const { data: cat } = await supabase
+    .from("exercises")
+    .select("id, slug, name, modality, equipment, default_rest_seconds")
+    .eq("id", catalogId)
+    .maybeSingle();
+  if (!cat) return null;
+  const loadMode = cat.modality === "engine" ? "fixed" : cat.modality;
+  return {
+    restSeconds: cat.default_rest_seconds,
+    row: {
+      exercise_id: cat.id,
+      name: cat.name,
+      equipment: cat.equipment,
+      load_mode: loadMode,
+      lift_key: null,
+      fixed_weight_kg:
+        loadMode === "fixed"
+          ? seedWeightKg(cat.equipment, athlete.config)
+          : loadMode === "weighted_bodyweight"
+            ? 0
+            : null,
+      effort: TIMED_SLUGS.has(cat.slug) ? "seconds" : "reps",
+    },
+  };
+}
+
+/** Reps where nothing says otherwise; on timed work the same pair is seconds. */
+const defaultRange = (effort: string) =>
+  effort === "seconds" ? { rep_min: 20, rep_max: 30 } : { rep_min: 8, rep_max: 10 };
+
+/**
+ * Another exercise in the same place: position, sets, reps, rest and superset
+ * stay, load and equipment are the new one's, and the old one's cue goes.
+ */
+export async function swapExercise(
+  exerciseId: string,
+  catalogId: string,
+): Promise<Result> {
+  const athlete = await guard();
+  if (!athlete) return NO_SESSION;
+  const row = athlete.ctx.exercises.find((e) => e.id === exerciseId);
+  if (!row) return { ok: false, error: "Ese ejercicio ya no está en el plan." };
+  if (row.is_primary) return BASIC_STAYS;
+  const next = await fromCatalog(catalogId, athlete);
+  if (!next) return { ok: false, error: "Ejercicio no encontrado en el catálogo." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("program_exercises")
+    .update({
+      ...next.row,
+      tag: "",
+      notes: "",
+      ...((next.row.effort === "seconds") !== (row.effort === "seconds")
+        ? defaultRange(next.row.effort)
+        : {}),
+    })
+    .eq("id", exerciseId);
+  if (error) return saveFailed(error);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** A catalogue exercise at the end of a session. `id` is what undo deletes. */
+export async function addExercise(
+  slotId: string,
+  catalogId: string,
+): Promise<Result & { id?: string }> {
+  const athlete = await guard();
+  if (!athlete) return NO_SESSION;
+  if (!ownsSlot(athlete, slotId)) return { ok: false, error: "Sesión no encontrada." };
+  const next = await fromCatalog(catalogId, athlete);
+  if (!next) return { ok: false, error: "Ejercicio no encontrado en el catálogo." };
+
+  const siblings = athlete.ctx.exercises.filter((e) => e.slot_id === slotId);
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("program_exercises")
+    .insert({
+      ...next.row,
+      ...defaultRange(next.row.effort),
+      slot_id: slotId,
+      position: siblings.reduce((max, e) => Math.max(max, e.position), 0) + 1,
+      sets: 3,
+      rest_seconds: next.restSeconds,
+    })
+    .select("id")
+    .single();
+  if (error) return saveFailed(error);
+  revalidatePath("/", "layout");
+  return { ok: true, id: data.id };
 }
 
 /** Point a weekday at a different slot. */
@@ -260,7 +293,7 @@ export async function setDaySlot(
   slotId: string,
 ): Promise<Result> {
   const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
+  if (!athlete) return NO_SESSION;
   if (!ownsSlot(athlete, slotId)) return { ok: false, error: "Sesión no encontrada." };
 
   const supabase = await createClient();
@@ -270,7 +303,37 @@ export async function setDaySlot(
       { phase_id: phaseId, day_index: dayIndex, slot_id: slotId },
       { onConflict: "phase_id,day_index" },
     );
-  if (error) return { ok: false, error: error.message };
+  if (error) return saveFailed(error);
+  queueWatchSync(athlete.userId);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/**
+ * Two weekdays trade their sessions in one write: the plan is never left
+ * with one of them twice, and the watch hears about it once.
+ */
+export async function swapDays(
+  phaseId: string,
+  a: number,
+  b: number,
+): Promise<Result> {
+  const athlete = await guard();
+  if (!athlete) return NO_SESSION;
+  const days = athlete.ctx.days.filter((d) => d.phase_id === phaseId);
+  const first = days.find((d) => d.day_index === a);
+  const second = days.find((d) => d.day_index === b);
+  if (!first || !second) return { ok: false, error: "Ese día no tiene sesión." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("program_days").upsert(
+    [
+      { phase_id: phaseId, day_index: a, slot_id: second.slot_id },
+      { phase_id: phaseId, day_index: b, slot_id: first.slot_id },
+    ],
+    { onConflict: "phase_id,day_index" },
+  );
+  if (error) return saveFailed(error);
   queueWatchSync(athlete.userId);
   revalidatePath("/", "layout");
   return { ok: true };
@@ -284,7 +347,7 @@ export async function setDaySlot(
  */
 export async function shiftProgram(days: number): Promise<Result> {
   const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
+  if (!athlete) return NO_SESSION;
   if (!Number.isInteger(days) || days === 0 || Math.abs(days) > 90) {
     return { ok: false, error: "Indica entre 1 y 90 días, hacia delante o atrás." };
   }
@@ -294,7 +357,7 @@ export async function shiftProgram(days: number): Promise<Result> {
     p_program_id: athlete.ctx.program.id,
     p_days: days,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return saveFailed(error);
 
   queueWatchSync(athlete.userId);
   revalidatePath("/", "layout");
@@ -314,7 +377,7 @@ export async function setWaveStep(
   phaseId?: string,
 ): Promise<Result> {
   const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
+  if (!athlete) return NO_SESSION;
 
   // The editor can look at any phase now; the write follows the phase it
   // shows. No id means today's phase, as always.
@@ -325,14 +388,14 @@ export async function setWaveStep(
   if (phase?.progression_mode === "fixed_pct") {
     return {
       ok: false,
-      error: "Esta fase va a porcentaje fijo: no hay ola que editar.",
+      error: "Esta fase va siempre al mismo porcentaje.",
     };
   }
   const phaseWave = (phase?.wave ?? []).map(Number).filter((n) => n > 0);
   const wave = phaseWave.length
     ? phaseWave
     : (athlete.ctx.program.wave ?? []).map(Number);
-  if (index < 0 || index >= wave.length) return { ok: false, error: "Paso inválido." };
+  if (index < 0 || index >= wave.length) return { ok: false, error: "Esa semana no está en el ciclo." };
 
   wave[index] = Math.max(
     0.5,
@@ -349,43 +412,7 @@ export async function setWaveStep(
         .from("programs")
         .update({ wave })
         .eq("id", athlete.ctx.program.id);
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/", "layout");
-  return { ok: true };
-}
-
-/** Manual RM correction from the Programa screen. */
-export async function adjustLiftRm(
-  liftId: string,
-  deltaKg: number,
-): Promise<Result> {
-  const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
-  const lift = athlete.ctx.lifts.find((l) => l.id === liftId);
-  if (!lift) return { ok: false, error: "Ejercicio no encontrado." };
-
-  const next = Math.max(
-    athlete.config.barKg,
-    roundToStep(Number(lift.e1rm_kg) + deltaKg, athlete.config.roundingKg),
-  );
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("lifts")
-    .update({ e1rm_kg: next })
-    .eq("id", liftId);
-  if (error) return { ok: false, error: error.message };
-
-  await supabase.from("engine_events").insert({
-    user_id: athlete.userId,
-    program_id: athlete.ctx.program.id,
-    lift_id: liftId,
-    week: athlete.placement.absoluteWeek,
-    kind: "manual_rm",
-    title: `${lift.name} · RM ajustada a mano`,
-    detail: `${formatWeight(Number(lift.e1rm_kg))} kg → ${formatWeight(next)} kg. Los pesos futuros se recalculan; los ya registrados no cambian.`,
-  });
-
+  if (error) return saveFailed(error);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -403,7 +430,7 @@ export async function recordMeasurement(input: {
   notes?: string;
 }): Promise<Result> {
   const athlete = await guard();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
+  if (!athlete) return NO_SESSION;
   const supabase = await createClient();
 
   const { error } = await supabase.from("measurements").insert({
@@ -419,7 +446,7 @@ export async function recordMeasurement(input: {
       ...(input.sessionId ? { session_id: input.sessionId } : {}),
     },
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return saveFailed(error);
 
   if (input.kind === "lthr" && input.value) {
     await supabase
@@ -455,7 +482,7 @@ export async function recordMeasurement(input: {
       week: athlete.placement.absoluteWeek,
       kind: "rm_retest",
       title: `Re-test de RM · ${formatWeight(rounded)} kg`,
-      detail: `${before ? `${formatWeight(Number(before.e1rm_kg))} kg → ${formatWeight(rounded)} kg. ` : ""}La ola se reconstruye con la RM nueva y el contador de fallos vuelve a cero.`,
+      detail: `${before ? `${formatWeight(Number(before.e1rm_kg))} kg → ${formatWeight(rounded)} kg. ` : ""}Los pesos salen de la RM nueva y el contador de fallos vuelve a cero.`,
     });
   }
 

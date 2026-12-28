@@ -13,9 +13,10 @@ import {
   dayIndexOf,
   daysBetween,
   placeDate,
+  startOfWeek,
   type IsoDate,
 } from "@/lib/domain/calendar";
-import { phaseSpans } from "@/lib/domain/plan";
+import { asTrained, phaseSpans } from "@/lib/domain/plan";
 import type { RunWatch } from "@/lib/domain/watch";
 import { formatPace } from "@/lib/engine/run";
 import type { Json } from "@/lib/supabase/database.types";
@@ -203,7 +204,8 @@ export const MCP_TOOLS: McpTool[] = [
             .from("sessions")
             .select("*")
             .eq("user_id", a.userId)
-            .gte("scheduled_on", first)
+            // The whole first week: what was trained in it says how it was lived.
+            .gte("scheduled_on", startOfWeek(first))
             .lte("scheduled_on", last)
             .order("scheduled_on"),
           db
@@ -230,7 +232,8 @@ export const MCP_TOOLS: McpTool[] = [
       for (const res of [sessionsRes, mobilityRes, eventsRes, measurementsRes]) {
         if (res.error) throw new Error(res.error.message);
       }
-      const sessions = sessionsRes.data ?? [];
+      const lived = sessionsRes.data ?? [];
+      const sessions = lived.filter((s) => s.scheduled_on >= first);
       const ids = sessions.map((s) => s.id);
       const [setsRes, runsRes] = ids.length
         ? await Promise.all([
@@ -314,11 +317,13 @@ export const MCP_TOOLS: McpTool[] = [
         // placeDate clamps outside the season; only an exact hit is a plan day.
         const hit = placeDate(spans, date);
         const placed = hit?.date === date ? hit : null;
-        const slotId = placed
-          ? a.ctx.days.find(
-              (d) => d.phase_id === placed.phase.id && d.day_index === placed.dayIndex,
-            )?.slot_id
-          : undefined;
+        const phase = a.ctx.phases.find((p) => p.id === placed?.phase.id);
+        const slotId =
+          placed && phase
+            ? asTrained({ ...a, ...placed, phase }, lived).days.find(
+                (d) => d.phase_id === phase.id && d.day_index === placed.dayIndex,
+              )?.slot_id
+            : undefined;
         const slot = a.ctx.slots.find((s) => s.id === slotId);
         const run = placed
           ? a.ctx.prescriptions.find(
@@ -530,7 +535,7 @@ export const MCP_TOOLS: McpTool[] = [
         phase: phase.key,
         pending: kept.map((c) => c.title),
         dropped: dropped.map((d) => ({ title: d.op.title, reason: d.reason })),
-        next: "Pendiente en Editor → Refinar con IA: el atleta marca los cambios y los aplica. Las reglas del plan se comprueban otra vez al aplicar.",
+        next: "Pendiente en Temporada → Cambiar la semana: el atleta marca los cambios y los aplica. Las reglas del plan se comprueban otra vez al aplicar.",
       });
     },
   }),

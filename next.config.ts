@@ -1,17 +1,25 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Historial became Progreso; the engine's side of the old Progreso
-  // (the per-lift breakdown, `?lift=`) became /motor.
+  // Addresses the app has had before, still in bookmarks and in home-screen
+  // shortcuts. The query (?fase=, ?lift=, ?semana=) travels along.
   async redirects() {
     return [
-      { source: "/historial", destination: "/progreso", permanent: false },
       {
         source: "/progreso",
-        has: [{ type: "query", key: "lift" }],
-        destination: "/motor",
+        has: [{ type: "query" as const, key: "lift" }],
+        destination: "/tu/pesos",
         permanent: false,
       },
+      ...[
+        ["/historial", "/temporada"],
+        ["/progreso", "/temporada"],
+        ["/programa", "/temporada"],
+        ["/motor", "/tu/pesos"],
+        ["/ajustes", "/tu"],
+        ["/fuerza/:fecha", "/dia/:fecha"],
+        ["/carrera/:fecha", "/dia/:fecha"],
+      ].map(([source, destination]) => ({ source, destination, permanent: false })),
     ];
   },
   async headers() {

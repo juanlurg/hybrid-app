@@ -357,9 +357,15 @@ export function resolveDay(
   const dayRow = ctx.days.find(
     (d) => d.phase_id === phase.id && d.day_index === dayIndex,
   );
-  const slot = dayRow
-    ? (ctx.slots.find((s) => s.id === dayRow.slot_id) ?? null)
-    : null;
+  const prescriptionRow = ctx.prescriptions.find(
+    (r) =>
+      r.phase_id === phase.id && r.slot_id === dayRow?.slot_id && r.week === week,
+  );
+  const structure = parseStructure(prescriptionRow?.structure ?? null);
+  // A run whose week is written as rest leaves a rest day.
+  const slot = structure?.every((b) => b.kind === "rest")
+    ? null
+    : (ctx.slots.find((s) => s.id === dayRow?.slot_id) ?? null);
 
   const date = dateForPhaseDay({ startsOn: phase.starts_on as IsoDate }, week, dayIndex);
   const sessionType: SessionType = slot?.session_type ?? "rest";
@@ -379,14 +385,7 @@ export function resolveDay(
           )
       : [];
 
-  const prescriptionRow = slot
-    ? ctx.prescriptions.find(
-        (r) =>
-          r.phase_id === phase.id && r.slot_id === slot.id && r.week === week,
-      )
-    : undefined;
-  const prescription = prescriptionRow?.prescription ?? "";
-  const structure = parseStructure(prescriptionRow?.structure ?? null);
+  const prescription = slot ? (prescriptionRow?.prescription ?? "") : "";
 
   const totalSets = exercises.reduce((acc, e) => acc + e.sets, 0);
   const minutes =
@@ -434,6 +433,77 @@ export function resolveDay(
 
 export function resolveWeek(opts: ResolveOptions): ResolvedDay[] {
   return Array.from({ length: 7 }, (_, i) => resolveDay(opts, i));
+}
+
+/** What `asTrained` needs to know of a session. */
+export type TrainedOn = Pick<SessionRow, "scheduled_on" | "slot_id" | "status">;
+
+/**
+ * The week a phase asks for, with the days already lived as they were lived.
+ * Moving a session to another weekday, or the whole plan to other dates,
+ * rewrites the template, not the past: a date keeps the slot it was trained
+ * with, and the day that holds that slot now takes the one it left, so
+ * nothing of the week is owed twice nor dropped from it. A day skipped, or
+ * marked and undone, holds no training and follows the template.
+ */
+export function asTrained(
+  { phase, week, ctx }: ResolveOptions,
+  sessions: TrainedOn[],
+): AthleteContext {
+  const phaseOf = new Map(ctx.slots.map((s) => [s.id, s.phase_id]));
+  const trained = Array.from({ length: 7 }, (_, i) => {
+    const date = dateForPhaseDay({ startsOn: phase.starts_on as IsoDate }, week, i);
+    return sessions.flatMap((s) =>
+      s.scheduled_on === date &&
+      s.slot_id != null &&
+      phaseOf.has(s.slot_id) &&
+      s.status !== "planned" &&
+      s.status !== "skipped"
+        ? [s.slot_id]
+        : [],
+    );
+  });
+  // A shift can put another phase on days already lived: up to a session,
+  // they were of the phase it was trained in.
+  const slots = trained.map((_, i) => {
+    const [next] = trained.slice(i).flat();
+    const lived = next ? phaseOf.get(next) : phase.id;
+    return ctx.days.find((d) => d.phase_id === lived && d.day_index === i)?.slot_id;
+  });
+  const kept = trained.map((ids, i) => ids.some((id) => id === slots[i]));
+  trained.forEach(([id], i) => {
+    if (id == null || kept[i]) return;
+    const moved = slots.findIndex((s, j) => s === id && !kept[j]);
+    if (moved !== -1) slots[moved] = slots[i];
+    slots[i] = id;
+    kept[i] = true;
+  });
+  return {
+    ...ctx,
+    days: [
+      ...ctx.days.filter((d) => d.phase_id !== phase.id),
+      ...slots.flatMap((slot_id, day_index) =>
+        slot_id
+          ? [{ id: `${phase.id}:${day_index}`, phase_id: phase.id, day_index, slot_id }]
+          : [],
+      ),
+    ],
+  };
+}
+
+/** Neighbours that share a superset come back as one group. */
+export function groupSupersets<T>(
+  items: T[],
+  tieOf: (item: T) => number | null | undefined,
+): T[][] {
+  const groups: T[][] = [];
+  for (const item of items) {
+    const tie = tieOf(item);
+    const last = groups.at(-1);
+    if (last && tie != null && tieOf(last[0]) === tie) last.push(item);
+    else groups.push([item]);
+  }
+  return groups;
 }
 
 const WEEKDAYS = [

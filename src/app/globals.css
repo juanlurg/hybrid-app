@@ -1,94 +1,80 @@
 @import "tailwindcss";
 
 /* ──────────────────────────────────────────────────────────────
-   Bloques v2 — the notebook.
-   Warm paper, clay for strength, slate for running, and one dark
-   panel per screen for the thing that matters right now. Plus
-   Jakarta Sans throughout; cards float on soft warm shadows.
+   Bloques — colour is the kind of day.
+   A screen sits on a field: saffron for strength, blue for running,
+   pink for mobility, green for rest, paper for everything that is not
+   a day. In dark the ground is near-black and only figures, tabs and
+   buttons keep the colour. Gabarito throughout.
    ────────────────────────────────────────────────────────────── */
 
 /*
  * `inline` matters: without it Tailwind copies the *value* at build
- * time and the utilities stop following the theme.
+ * time and the utilities stop following the field they sit on.
  */
 @theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-soft: var(--soft);
-  --color-sunk: var(--sunk);
-  --color-chrome: var(--chrome);
-  --color-panel: var(--panel);
-  --color-on-panel: var(--on-panel);
-
-  --color-edge: var(--edge);
+  /* The field an element sits on — set by the nearest `k-*` class. */
+  --color-field: var(--field);
+  --color-on: var(--on);
+  --color-mut: var(--mut);
+  --color-well: var(--well);
   --color-line: var(--line);
-  --color-hairline: var(--hairline);
+  --color-fig: var(--fig);
+  --color-cta: var(--cta);
+  --color-on-cta: var(--on-cta);
+  --color-alert: var(--alert);
+  --color-tab: var(--tab);
+  --color-on-tab: var(--on-tab);
+  --color-tab-on: var(--tab-on);
+  --color-on-tab-on: var(--on-tab-on);
 
-  --color-ink: var(--ink);
-  --color-body: var(--body);
-  --color-mid: var(--mid);
-  --color-faint: var(--faint);
-  --color-ghost: var(--ghost);
+  /* The four hues as marks on paper or on the band, the same on any field. */
+  --color-strength: var(--hue-strength);
+  --color-run: var(--hue-run);
+  --color-mobility: var(--hue-mobility);
+  --color-rest: var(--hue-rest);
 
-  /* `strength` is the clay fill; `clay` is that colour used as ink. */
-  --color-strength: var(--strength);
-  --color-on-strength: var(--on-strength);
-  --color-clay: var(--clay);
-  --color-clay-line: var(--clay-line);
-  --color-clay-soft: var(--clay-soft);
-  --color-clay-edge: var(--clay-edge);
-  --color-clay-dim: var(--clay-dim);
-  --color-run: var(--run);
-  --color-on-run: var(--on-run);
-  --color-run-soft: var(--run-soft);
-  --color-run-mist: var(--run-mist);
-  --color-quiet: var(--quiet);
-
-  --color-ok: var(--ok);
-  --color-ok-soft: var(--ok-soft);
-  --color-ok-bright: var(--ok-bright);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --color-warn-dot: var(--warn-dot);
-  --color-fail: var(--fail);
-  --color-fail-soft: var(--fail-soft);
-  --color-tint: var(--tint);
-
-  /* What sits on the panel follows it: light on dark, dark on light. */
-  --color-panel-soft: var(--panel-soft);
-  --color-panel-well: var(--panel-well);
-  --color-panel-line: var(--panel-line);
-  --color-clay-panel: var(--clay-panel);
-  --color-warn-panel: var(--warn-panel);
-  --color-fail-panel: var(--fail-panel);
-  --color-ok-panel: var(--ok-panel);
-  --color-ink-2: rgb(255 255 255 / 0.12);
-  --color-ink-3: rgb(255 255 255 / 0.66);
-
-  --font-display: var(--font-jakarta), system-ui, sans-serif;
-  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-sans: var(--font-gabarito), system-ui, sans-serif;
 
   --radius-sm: 10px;
-  --radius-md: 12px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-2xl: 20px;
-  --radius-3xl: 24px;
+  --radius-md: 14px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-2xl: 30px;
 
-  /* Warm, low shadows: cards sit on the paper rather than inside a box. */
-  --shadow-card: var(--sh-card);
-  --shadow-raised: var(--sh-raised);
-  --shadow-panel: var(--sh-panel);
-  --shadow-cta: var(--sh-cta);
-  --shadow-cta-run: var(--sh-cta-run);
-  --shadow-float: var(--sh-float);
+  --text-title: 60px;
+  --text-title--line-height: 0.92;
+  --text-title--letter-spacing: -0.035em;
+  --text-title--font-weight: 800;
+  --text-head: 34px;
+  --text-head--line-height: 1;
+  --text-head--letter-spacing: -0.03em;
+  --text-head--font-weight: 800;
+  --text-figure: 46px;
+  --text-figure--line-height: 1;
+  --text-figure--letter-spacing: -0.04em;
+  --text-figure--font-weight: 800;
+  --text-lead: 26px;
+  --text-lead--line-height: 1.05;
+  --text-lead--letter-spacing: -0.025em;
+  --text-lead--font-weight: 800;
+  --text-name: 19px;
+  --text-name--line-height: 1.2;
+  --text-name--letter-spacing: -0.01em;
+  --text-name--font-weight: 700;
+  --text-note: 16px;
+  --text-note--line-height: 1.35;
+  --text-note--font-weight: 500;
+  --text-small: 14px;
+  --text-small--line-height: 1.3;
+  --text-small--font-weight: 600;
 }
 
 /*
  * Everything below goes in `@layer base`. Unlayered rules outrank every
  * `@layer utilities` declaration, so an element selector like
  * `button { color: inherit }` sitting outside a layer silently beats
- * `text-ink` on every button in the app.
+ * `text-on` on every button in the app.
  */
 @layer base {
   /*
@@ -99,134 +85,238 @@
   :root {
     color-scheme: light;
     --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --nav: calc(64px + var(--safe-bottom));
 
-    --panel-soft: rgb(255 255 255 / 0.7);
-    --panel-well: rgb(255 255 255 / 0.08);
-    --panel-line: rgb(255 255 255 / 0.1);
-    --clay-panel: #e39b78;
-    --warn-panel: #f8c07a;
-    --fail-panel: #f0a08f;
-    --ok-panel: #8dbf8f;
-    --plate-15: #e39b78;
-    --plate-20: #d76e3f;
-    --plate-25: #92411f;
-
-    --bg: #f2e9e3;
-    --surface: #fdfaf7;
-    --soft: #f2e9e3;
-    --sunk: #f8f1ec;
-    --chrome: #fdfaf7;
-    --panel: #3d3e40;
-    --on-panel: #ffffff;
-
-    --edge: #e7dad1;
-    --line: #efe6df;
-    --hairline: #d9c8bc;
-
-    --ink: #1f1d1b;
-    --body: #4a423c;
-    --mid: #685d55;
-    --faint: #75685f;
-    --ghost: #b9a597;
-
-    --strength: #ba5830;
-    --on-strength: #ffffff;
-    --clay: #a94b26;
-    --clay-line: #ba5830;
-    --clay-soft: #fbefe8;
-    --clay-edge: #efc3ae;
-    --clay-dim: #92411f;
-    --run: #3f6e86;
-    --on-run: #ffffff;
-    --run-soft: #e3ecf0;
-    --run-mist: #a9c3cf;
-    --quiet: #e7dad1;
-
-    --ok: #48734c;
-    --ok-soft: #e7efe4;
-    --ok-bright: #5f8f63;
-    --warn: #92411f;
-    --warn-soft: #fdf0dc;
-    --warn-dot: #e88c22;
-    --fail: #b23a2b;
-    --fail-soft: #f8e3df;
-    --tint: #fbf3e6;
-
-    --sh-card: 0 6px 18px -6px rgb(74 45 30 / 0.16),
-      0 1px 3px rgb(74 45 30 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.7);
-    --sh-raised: 0 2px 6px rgb(74 45 30 / 0.07);
-    --sh-panel: 0 12px 30px -10px rgb(20 16 14 / 0.38),
-      inset 0 1px 0 rgb(255 255 255 / 0.08);
-    --sh-cta: 0 12px 24px -8px rgb(140 60 25 / 0.45),
-      0 3px 8px rgb(140 60 25 / 0.24);
-    --sh-cta-run: 0 12px 24px -8px rgb(40 78 98 / 0.45),
-      0 3px 8px rgb(40 78 98 / 0.24);
-    --sh-float: 0 12px 30px -10px rgb(74 45 30 / 0.22),
-      0 2px 6px rgb(74 45 30 / 0.08);
+    --hue-strength: #f0a800;
+    --hue-run: #2b3ff0;
+    --hue-mobility: #ec6ba8;
+    --hue-rest: #0b6b4f;
   }
-
   [data-theme="dark"] {
     color-scheme: dark;
 
-    --bg: #1c1917;
-    --surface: #27221f;
-    --soft: #322c28;
-    --sunk: #2c2622;
-    --chrome: #27221f;
-    /* In dark the featured panel inverts: paper is the one light thing. */
-    --panel: #f2e9e3;
-    --on-panel: #1f1d1b;
-    --panel-soft: #4a423c;
-    --panel-well: #e7dad1;
-    --panel-line: rgb(31 29 27 / 0.08);
-    --clay-panel: #a94b26;
-    --warn-panel: #92411f;
-    --fail-panel: #b23a2b;
-    --ok-panel: #48734c;
-    --plate-15: #b4522b;
-    --plate-20: #c25e33;
+    --hue-strength: #ffcb45;
+    --hue-run: #9dabff;
+    --hue-mobility: #ff9cc7;
+    --hue-rest: #58c79d;
+  }
 
-    --edge: #3a332f;
-    --line: #322c28;
-    --hairline: #4d443e;
+  /*
+   * The fields. `--field` is the ground, `--on` its ink, `--mut` the second
+   * ink, `--well` a control or an inert fill, `--fig` a figure that carries
+   * the kind of day. `--inv-*` is the panel that reverses it (`k-inverse`),
+   * `--tab*` the day tab in the band, `--edge` the line that ties an open
+   * tab to its page. The shell takes the field of the screen inside it.
+   */
+  .k-paper,
+  .k-sheet,
+  .shell {
+    --field: #ffffff;
+    --on: #1e1236;
+    --mut: #625a76;
+    --well: #f0eef6;
+    --line: #d9d5e4;
+    --fig: #1e1236;
+    --cta: #1e1236;
+    --on-cta: #ffffff;
+    --alert: #b3261e;
+    --edge: transparent;
+    --inv-field: #1e1236;
+    --inv-on: #ffffff;
+    --inv-mut: #c6bfd9;
+    --inv-well: #382a55;
+    --inv-fig: #ffffff;
+    --inv-cta: #ffffff;
+    --inv-on-cta: #1e1236;
+    --inv-alert: #ffb3a8;
+  }
+  .k-ink {
+    --field: #1e1236;
+    --on: #ffffff;
+    --mut: #c6bfd9;
+    --well: #35274f;
+    --line: #35274f;
+    --fig: #ffffff;
+    --cta: #ffffff;
+    --on-cta: #1e1236;
+    --alert: #ffb3a8;
+    --edge: transparent;
+  }
+  .k-strength,
+  .shell:where(:has(.screen.k-strength)) {
+    --field: #ffc01e;
+    --on: #1e1236;
+    --mut: #4a3a2e;
+    --well: #f0aa00;
+    --line: #e09f00;
+    --fig: #1e1236;
+    --cta: #1e1236;
+    --on-cta: #ffc01e;
+    --alert: #7d1200;
+    --edge: #ffc01e;
+    --tab: #ffc01e;
+    --on-tab: #1e1236;
+    --tab-on: #ffc01e;
+    --on-tab-on: #1e1236;
+    --tab-out: #ffc01e;
+    --inv-field: #1e1236;
+    --inv-on: #ffc01e;
+    --inv-mut: #e9c873;
+    --inv-well: #382a55;
+    --inv-fig: #ffc01e;
+    --inv-cta: #ffc01e;
+    --inv-on-cta: #1e1236;
+    --inv-alert: #ffb3a8;
+  }
+  .k-run,
+  .shell:where(:has(.screen.k-run)) {
+    --field: #2b3ff0;
+    --on: #ffffff;
+    --mut: #d9ddff;
+    --well: #1b2bc4;
+    --line: #5063f5;
+    --fig: #ffffff;
+    --cta: #ffffff;
+    --on-cta: #1b2bc4;
+    --alert: #ffd9d3;
+    --edge: #2b3ff0;
+    --tab: #2b3ff0;
+    --on-tab: #ffffff;
+    --tab-on: #2b3ff0;
+    --on-tab-on: #ffffff;
+    --tab-out: #8f9dff;
+    --inv-field: #111b7a;
+    --inv-on: #ffffff;
+    --inv-mut: #d9ddff;
+    --inv-well: #2b3ff0;
+    --inv-fig: #ffffff;
+    --inv-cta: #ffffff;
+    --inv-on-cta: #1b2bc4;
+    --inv-alert: #ffd9d3;
+  }
+  .k-mobility,
+  .shell:where(:has(.screen.k-mobility)) {
+    --field: #ff9cc7;
+    --on: #1e1236;
+    --mut: #50274a;
+    --well: #f57db2;
+    --line: #ee76ab;
+    --fig: #1e1236;
+    --cta: #1e1236;
+    --on-cta: #ff9cc7;
+    --alert: #7a0021;
+    --edge: #ff9cc7;
+    --tab: #ff9cc7;
+    --on-tab: #1e1236;
+    --tab-on: #ff9cc7;
+    --on-tab-on: #1e1236;
+    --tab-out: #ff9cc7;
+    --inv-field: #1e1236;
+    --inv-on: #ff9cc7;
+    --inv-mut: #ebafcc;
+    --inv-well: #382a55;
+    --inv-fig: #ff9cc7;
+    --inv-cta: #ff9cc7;
+    --inv-on-cta: #1e1236;
+    --inv-alert: #ffb3a8;
+  }
+  .k-rest,
+  .shell:where(:has(.screen.k-rest)) {
+    --field: #0b6b4f;
+    --on: #effcf5;
+    --mut: #c3ead9;
+    --well: #07533c;
+    --line: #2c8468;
+    --fig: #effcf5;
+    --cta: #effcf5;
+    --on-cta: #0b6b4f;
+    --alert: #ffd9d3;
+    --edge: #0b6b4f;
+    --tab: #0b6b4f;
+    --on-tab: #effcf5;
+    --tab-on: #0b6b4f;
+    --on-tab-on: #effcf5;
+    --tab-out: #58c79d;
+    --inv-field: #04301f;
+    --inv-on: #effcf5;
+    --inv-mut: #c3ead9;
+    --inv-well: #0b6b4f;
+    --inv-fig: #effcf5;
+    --inv-cta: #effcf5;
+    --inv-on-cta: #0b6b4f;
+    --inv-alert: #ffd9d3;
+  }
 
-    --ink: #f2e9e3;
-    --body: #d6cbc3;
-    --mid: #b3a59b;
-    --faint: #a39488;
-    --ghost: #6e625a;
+  /*
+   * Dark: one ground for every field. The kind of day survives in its
+   * hue alone — figures, tabs, buttons.
+   */
+  [data-theme="dark"]
+    :is(.shell, .k-paper, .k-ink, .k-strength, .k-run, .k-mobility, .k-rest) {
+    --hue: #f4f1fa;
+    --field: #0d0a14;
+    --on: #f4f1fa;
+    --mut: #b5adc6;
+    --well: #231d30;
+    --line: #2f283d;
+    --fig: var(--hue);
+    --cta: var(--hue);
+    --on-cta: #150f22;
+    --alert: #ff9a8a;
+    --edge: var(--hue);
+    --tab: #1b1626;
+    --on-tab: var(--hue);
+    --tab-on: var(--hue);
+    --on-tab-on: #150f22;
+    --tab-out: var(--hue);
+    --inv-field: #1b1626;
+    --inv-on: #f4f1fa;
+    --inv-mut: #b5adc6;
+    --inv-well: #322a43;
+    --inv-fig: var(--hue);
+    --inv-cta: var(--hue);
+    --inv-on-cta: #150f22;
+    --inv-alert: #ff9a8a;
+  }
+  [data-theme="dark"] :is(.shell, .k-paper, .k-ink) {
+    --edge: transparent;
+  }
+  [data-theme="dark"] .k-sheet {
+    --field: #1b1626;
+    --on: #f4f1fa;
+    --mut: #b5adc6;
+    --well: #322a43;
+    --line: #3d3450;
+    --fig: #f4f1fa;
+    --cta: #f4f1fa;
+    --on-cta: #150f22;
+    --alert: #ff9a8a;
+  }
+  [data-theme="dark"] :is(.k-strength, .shell:where(:has(.screen.k-strength))) {
+    --hue: #ffcb45;
+  }
+  [data-theme="dark"] :is(.k-run, .shell:where(:has(.screen.k-run))) {
+    --hue: #9dabff;
+  }
+  [data-theme="dark"] :is(.k-mobility, .shell:where(:has(.screen.k-mobility))) {
+    --hue: #ff9cc7;
+  }
+  [data-theme="dark"] :is(.k-rest, .shell:where(:has(.screen.k-rest))) {
+    --hue: #58c79d;
+  }
 
-    --strength: #ba5830;
-    --on-strength: #ffffff;
-    --clay: #e8936b;
-    --clay-line: #d76e3f;
-    --clay-soft: #3a2519;
-    --clay-edge: #7a3d22;
-    --clay-dim: #e39b78;
-    --run: #7fb0c8;
-    --on-run: #10161a;
-    --run-soft: #1f2d35;
-    --run-mist: #3f6e86;
-    --quiet: #3a332f;
-
-    --ok: #8dbf8f;
-    --ok-soft: #22301f;
-    --ok-bright: #8dbf8f;
-    --warn: #f0b866;
-    --warn-soft: #3a2a14;
-    --warn-dot: #e88c22;
-    --fail: #f08a7a;
-    --fail-soft: #3d1f1a;
-    --tint: #2e2619;
-
-    --sh-card: 0 6px 18px -6px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.3);
-    --sh-raised: 0 2px 6px rgb(0 0 0 / 0.3);
-    --sh-panel: 0 12px 30px -10px rgb(0 0 0 / 0.6),
-      inset 0 1px 0 rgb(255 255 255 / 0.7);
-    --sh-cta: 0 12px 24px -8px rgb(0 0 0 / 0.6);
-    --sh-cta-run: 0 12px 24px -8px rgb(0 0 0 / 0.6);
-    --sh-float: 0 12px 30px -10px rgb(0 0 0 / 0.6),
-      0 2px 6px rgb(0 0 0 / 0.3);
+  /* The panel that reverses its field: same utilities, swapped tokens. */
+  .k-inverse,
+  [data-theme="dark"] .k-inverse {
+    --field: var(--inv-field);
+    --on: var(--inv-on);
+    --mut: var(--inv-mut);
+    --well: var(--inv-well);
+    --line: var(--inv-well);
+    --fig: var(--inv-fig);
+    --cta: var(--inv-cta);
+    --on-cta: var(--inv-on-cta);
+    --alert: var(--inv-alert);
   }
 
   html,
@@ -234,11 +324,17 @@
     height: 100%;
   }
 
+  html {
+    background: #1e1236;
+  }
+  html[data-theme="dark"] {
+    background: #0d0a14;
+  }
+
   body {
     margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: var(--font-jakarta), system-ui, sans-serif;
+    font-family: var(--font-gabarito), system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
   }
@@ -260,20 +356,24 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: var(--faint);
+    color: var(--mut);
+    opacity: 1;
   }
 }
 
-/*
- * A scroller that ends in the floating tab bar: it runs to the bottom of
- * the screen and passes under the bar instead of being cut above it. The
- * 92px is what `AppShell` reserves for the bar on a phone.
- */
-@utility under-tabs {
-  padding-bottom: 24px;
-  @media (width < 48rem) {
-    margin-bottom: calc(-92px - var(--safe-bottom));
-    padding-bottom: calc(116px + var(--safe-bottom));
+/* The reading column: full width on a phone, 600px in the middle of a field. */
+@utility column {
+  width: 100%;
+  max-width: 600px;
+  margin-inline: auto;
+  padding-inline: 22px;
+}
+
+/* Room for the tab bar under a screen that ends without an action. */
+@utility above-nav {
+  padding-bottom: calc(var(--nav) + 24px);
+  @media (width >= 48rem) {
+    padding-bottom: 40px;
   }
 }
 
@@ -289,6 +389,56 @@
 /* Numbers line up. */
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* The open tab runs into its page: two 8px fillets at its feet. */
+.tab-open::before,
+.tab-open::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  background: radial-gradient(circle at 0 0, transparent 7.5px, var(--tab-on) 8px);
+}
+.tab-open::before {
+  left: -8px;
+}
+.tab-open::after {
+  right: -8px;
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent 7.5px,
+    var(--tab-on) 8px
+  );
+}
+
+/* The sheet is a native dialog: focus trap, Escape and top layer for free. */
+dialog.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 600px;
+  max-height: 92dvh;
+  border-radius: 30px 30px 0 0;
+}
+dialog.sheet[open] {
+  display: flex;
+  animation: bloques-sheet 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+dialog.sheet::backdrop {
+  background: rgb(8 4 18 / 0.62);
+  animation: bloques-fade 0.2s;
+}
+@media (width >= 48rem) {
+  dialog.sheet {
+    margin: auto;
+    border-radius: 30px;
+  }
+  /* Over the column it came from, not over the window: half the rail. */
+  .shell dialog.sheet {
+    max-width: min(600px, calc(100vw - 216px));
+    translate: 108px;
+  }
 }
 
 @keyframes bloques-pulse {
@@ -311,12 +461,16 @@
   }
 }
 
+@keyframes bloques-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes bloques-sheet {
   from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
+    transform: translateY(60px);
+    opacity: 0;
   }
 }
 
@@ -325,9 +479,15 @@
     transform: translateY(12px);
     opacity: 0;
   }
+}
+
+/* The week unfolding out of the band. */
+@keyframes bloques-unfold {
+  from {
+    clip-path: inset(0 0 calc(100% - 60px) 0);
+  }
   to {
-    transform: translateY(0);
-    opacity: 1;
+    clip-path: inset(0);
   }
 }
 
@@ -340,21 +500,23 @@
 .animate-rise {
   animation: bloques-rise 0.18s ease-out;
 }
-.animate-sheet {
-  animation: bloques-sheet 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+.animate-unfold {
+  animation: bloques-unfold 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse-block,
   .animate-flash,
   .animate-rise,
-  .animate-sheet {
+  .animate-unfold,
+  dialog.sheet[open],
+  dialog.sheet::backdrop {
     animation: none;
   }
 }
 
-/* Focus rings: an offset clay ring, never a glow. */
+/* Focus rings: the ink of the field, offset, never a glow. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--clay-line);
+  outline: 3px solid currentColor;
   outline-offset: 2px;
 }

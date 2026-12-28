@@ -53,6 +53,8 @@ export async function setSessionStatus(input: {
         input.status === "done" || input.status === "partial"
           ? new Date().toISOString()
           : null,
+      // Back to planned, the clock of a session opened by mistake goes too.
+      ...(input.status === "planned" ? { started_at: null } : {}),
     },
     { onConflict: "user_id,scheduled_on,slot_id" },
   );

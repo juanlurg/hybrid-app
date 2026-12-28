@@ -1,27 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Check } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
+import { ExerciseDetails } from "@/components/day/exercise-details";
+import { HISTORY_KEY } from "@/components/session/history-writer";
 import { LocalSessionRunner } from "@/components/session/local-session-runner";
 import {
   ActionBar,
-  Footnote,
+  Cta,
+  Figure,
+  List,
+  Note,
   Row,
-  RowStack,
-  ScreenHeader,
+  Screen,
+  Title,
+  TopBar,
+  type Kind,
 } from "@/components/ui/kit";
+import { SheetButton } from "@/components/ui/sheet";
+import { cn } from "@/lib/cn";
+import type { ExerciseHistory } from "@/lib/data/history";
 import {
   daysBetween,
-  formatDayLong,
+  formatDayFull,
+  formatDayShort,
   placeDate,
   todayIso,
 } from "@/lib/domain/calendar";
 import {
+  asTrained,
+  groupSupersets,
   phaseSpans,
   resolveDay,
   type ResolvedDay,
+  type ResolvedExercise,
 } from "@/lib/domain/plan";
-import { createLocalSession } from "@/lib/offline/local-session";
+import { formatWeight } from "@/lib/engine";
+import { createLocalSession, type LocalSessionState } from "@/lib/offline/local-session";
 import { openOfflineStore } from "@/lib/offline/db";
 import {
   SNAPSHOT_KEY,
@@ -43,7 +59,9 @@ type ShellState =
       phase: "ready";
       snapshot: AthleteSnapshot;
       today: ResolvedDay | null;
-      activeSessionId: string | null;
+      history: ExerciseHistory;
+      /** Today's session on this device, open or already closed. */
+      session: LocalSessionState | null;
       stale: boolean;
     };
 
@@ -73,19 +91,20 @@ export function OfflineShell() {
         const phase = placement
           ? (ctx.phases.find((p) => p.id === placement.phase.id) ?? null)
           : null;
-        const today =
-          placement && phase
-            ? resolveDay(
-                {
-                  ctx,
-                  config,
-                  phase,
-                  week: placement.week,
-                  absoluteWeek: placement.absoluteWeek,
-                },
-                placement.dayIndex,
-              )
-            : null;
+        const opts = placement &&
+          phase && {
+            ctx,
+            config,
+            phase,
+            week: placement.week,
+            absoluteWeek: placement.absoluteWeek,
+          };
+        const today = opts
+          ? resolveDay(
+              { ...opts, ctx: asTrained(opts, snapshot.lived ?? []) },
+              placement.dayIndex,
+            )
+          : null;
 
         // Resume only a session from today (±1 day for a workout that
         // crossed midnight) — an abandoned one from weeks ago must not
@@ -111,20 +130,30 @@ export function OfflineShell() {
             await deleteLocalSession(s.localSessionId);
           }
         }
-        const active =
-          sessions
-            .filter(
-              (s) =>
-                s.status === "in_progress" &&
-                Math.abs(daysBetween(s.key.scheduledOn, todayDate)) <= 1,
-            )
-            .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null;
+        const latest = sessions.toSorted((a, b) =>
+          b.startedAt.localeCompare(a.startedAt),
+        );
+        const mine =
+          latest.find(
+            (s) =>
+              s.status === "in_progress" &&
+              Math.abs(daysBetween(s.key.scheduledOn, todayDate)) <= 1,
+          ) ??
+          // Closed here with no signal: starting it again would only open
+          // the same day twice.
+          latest.find(
+            (s) =>
+              s.status !== "in_progress" &&
+              (s.key.scheduledOn === todayDate || s.key.scheduledOn === today?.date),
+          );
 
         setState({
           phase: "ready",
           snapshot,
           today,
-          activeSessionId: active?.localSessionId ?? null,
+          history:
+            (await store.get<ExerciseHistory>("snapshot", HISTORY_KEY)) ?? {},
+          session: mine ?? null,
           stale:
             Date.now() - new Date(snapshot.savedAt).getTime() >
             24 * 3600 * 1000,
@@ -139,16 +168,26 @@ export function OfflineShell() {
     return <LocalSessionRunner sessionId={runningId} />;
   }
 
-  if (state.phase === "loading") {
-    return <Frame note="Cargando los datos guardados…" />;
-  }
+  if (state.phase === "loading") return <Frame />;
   if (state.phase === "empty") {
     return (
-      <Frame note="Este dispositivo no tiene datos guardados todavía. Abre la app con conexión al menos una vez y el plan queda disponible sin red." />
+      <Frame>
+        <div className="column flex-1 pt-6">
+          <h2 className="text-head">Aquí todavía no hay nada guardado</h2>
+          <p className="mt-3 text-note text-mut">
+            Abre la app una vez con conexión y el plan queda en este móvil.
+          </p>
+        </div>
+      </Frame>
     );
   }
 
-  const { snapshot, today, activeSessionId, stale } = state;
+  const { snapshot, today, history, session, stale } = state;
+
+  const startsOn = snapshot.ctx.program.starts_on;
+  /** Asked at the time of use: this tab may have been open since yesterday. */
+  const outOfSeason = () =>
+    placeDate(phaseSpans(snapshot.ctx.phases), todayIso())?.date !== todayIso();
 
   async function startToday() {
     if (!today?.slot) return;
@@ -159,13 +198,10 @@ export function OfflineShell() {
     // plan stays unmarked. IN season, the plan date stands even if this
     // tab was mounted yesterday — starting the shown day late is the
     // within-week catch-up, not a mis-filed session.
-    const realToday = todayIso();
-    const nowPlacement = placeDate(phaseSpans(snapshot.ctx.phases), realToday);
-    const outOfSeason = !nowPlacement || nowPlacement.date !== realToday;
     const key = {
       phaseId: today.phaseId,
       slotId: today.slot.id,
-      scheduledOn: outOfSeason ? realToday : today.date,
+      scheduledOn: outOfSeason() ? todayIso() : today.date,
       week: today.week,
       dayIndex: today.dayIndex,
       sessionType: today.sessionType,
@@ -181,70 +217,182 @@ export function OfflineShell() {
     setRunningId(localId);
   }
 
+  const closed = session != null && session.status !== "in_progress";
+  const trains = today?.group === "strength" && today.exercises.length > 0;
+  const minutes = today && today.estimatedMinutes > 0 ? ` · ${today.estimatedMinutes}′` : "";
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <ScreenHeader
-        eyebrow="sin conexión"
-        title={today ? today.title : "Bloques"}
-        subtitle={
-          <span className="num">
-            {today ? formatDayLong(today.date) : ""}
-            {stale
-              ? ` · plan guardado el ${formatDayLong(snapshot.savedAt.slice(0, 10))}`
-              : ""}
-          </span>
-        }
-      />
-
-      <div className="flex-1 overflow-auto">
-        {today && today.group === "strength" && today.exercises.length > 0 ? (
-          <RowStack className="mt-4">
-            {today.exercises.map((e) => (
-              <Row key={e.id} className="flex items-baseline gap-2.5">
-                <span className="flex-1 text-[14px] leading-[1.2] font-medium">
-                  {e.name}
+    <Frame kind={today?.group}>
+      <div className="column flex-1 pb-4">
+        {today ? (
+          <Title
+            over={`${formatDayFull(today.date)}${closed ? "" : minutes}`}
+            under={
+              closed ? (
+                <span className="flex items-center gap-2 text-name text-on">
+                  <Check aria-hidden size={22} strokeWidth={3.5} />
+                  {session.status === "done" ? "Hecha" : "Hecha en parte"}
                 </span>
-                <span className="num text-[12px] leading-none text-mid">
-                  {e.schemeLabel}
-                </span>
-                <span className="num min-w-[62px] text-right text-[14px] leading-none font-semibold">
-                  {e.weightLabel}
-                </span>
-              </Row>
-            ))}
-          </RowStack>
+              ) : null
+            }
+          >
+            {today.group === "mobility" ? "Movilidad" : today.title}
+          </Title>
         ) : (
-          <p className="px-5 py-5 text-[12.5px] leading-[1.5] text-mid">
-            {today
-              ? "Hoy no toca fuerza. Las carreras y la movilidad se marcan desde sus pantallas al volver la red — o sal y corre: el detalle queda en el reloj."
-              : "Hoy queda fuera del plan guardado."}
-          </p>
+          <Title>Sin plan</Title>
         )}
+        {session ? null : outOfSeason() ? (
+          <Note
+            className="mt-5"
+            title={
+              todayIso() < startsOn
+                ? `El plan empieza el ${formatDayShort(startsOn)}`
+                : "El plan ha terminado"
+            }
+          >
+            Lo que entrenes hoy va a tu historial, sin marcar el plan.
+          </Note>
+        ) : stale ? (
+          <Note
+            className="mt-5"
+            title={`Plan del ${formatDayShort(snapshot.savedAt.slice(0, 10))}`}
+          >
+            Es lo último que se guardó en este móvil.
+          </Note>
+        ) : null}
 
-        <Footnote>
-          Todo lo que registres aquí queda en este móvil y se sube solo al
-          recuperar la cobertura.
-        </Footnote>
+        {trains ? (
+          <OfflineStrength
+            exercises={today.exercises}
+            history={history}
+            targetRir={snapshot.ctx.profile.target_rir}
+            showPlates={snapshot.ctx.profile.show_plate_breakdown}
+          />
+        ) : today && today.runBlocks.length > 0 ? (
+          <List className="mt-4">
+            {today.runBlocks.map((b, i) => (
+              <Row key={i} title={b.title} sub={b.hr || b.note} value={b.duration} />
+            ))}
+          </List>
+        ) : null}
+        {today && !trains && today.group !== "rest" ? (
+          <p className="mt-4 text-note text-mut">
+            Hazla igual y márcala cuando vuelva la red.
+          </p>
+        ) : null}
       </div>
 
-      {activeSessionId ? (
-        <ActionBar onClick={() => setRunningId(activeSessionId)}>
-          Seguir sesión <span className="font-medium">→</span>
+      {session ? (
+        <ActionBar>
+          <Cta onClick={() => setRunningId(session.localSessionId)}>
+            {closed ? "Ver lo que hiciste" : "Seguir sesión"}
+          </Cta>
         </ActionBar>
-      ) : today && today.group === "strength" && today.exercises.length > 0 ? (
-        <ActionBar onClick={() => void startToday()}>
-          Empezar sin conexión <span className="font-medium">→</span>
+      ) : trains ? (
+        <ActionBar>
+          <Cta onClick={() => void startToday()}>Empezar</Cta>
         </ActionBar>
       ) : null}
-    </div>
+    </Frame>
   );
 }
 
-function Frame({ note }: { note: string }) {
+/** The band says why this is not the usual screen; the field stays the day's. */
+function Frame({ kind = "paper", children }: { kind?: Kind; children?: ReactNode }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <ScreenHeader eyebrow="sin conexión" />
-      <p className="px-5 py-6 text-[12.5px] leading-[1.5] text-mid">{note}</p>
-    </div>
+    <Screen kind={kind} className="min-h-dvh [--nav:var(--safe-bottom)]">
+      <TopBar title="Sin conexión" />
+      {children}
+    </Screen>
+  );
+}
+
+/** `StrengthDay` with what the device holds: same rows, same sheets. */
+function OfflineStrength({
+  exercises,
+  history,
+  targetRir,
+  showPlates,
+}: {
+  exercises: ResolvedExercise[];
+  history: ExerciseHistory;
+  targetRir: string;
+  showPlates: boolean;
+}) {
+  const details = (e: ResolvedExercise) => (
+    <ExerciseDetails
+      exercise={e}
+      past={history[e.id]}
+      targetRir={targetRir}
+      showPlates={showPlates}
+    />
+  );
+  return (
+    <>
+      <div className="mt-3">
+        {exercises
+          .filter((e) => e.isPrimary)
+          .map((e) => (
+            <SheetButton
+              key={e.id}
+              title={e.name}
+              className="flex min-h-[68px] w-full items-center justify-between gap-3 py-1 text-left"
+              label={
+                <>
+                  <span className="min-w-0">
+                    <span className="block text-lead">{e.name}</span>
+                    <span className="num mt-0.5 block text-note text-mut">
+                      {e.schemeLabel}
+                      {e.breakdown?.isHeld ? " · peso congelado" : ""}
+                    </span>
+                  </span>
+                  {e.weightKg == null ? (
+                    <span className="flex-none text-name">{e.weightLabel}</span>
+                  ) : (
+                    <Figure value={formatWeight(e.weightKg)} unit="kg" className="flex-none" />
+                  )}
+                </>
+              }
+            >
+              {details(e)}
+            </SheetButton>
+          ))}
+      </div>
+      <div className="mt-2">
+        {groupSupersets(exercises.filter((e) => !e.isPrimary), (e) => e.supersetGroup).map((group) => (
+          <div
+            key={group[0].id}
+            className={cn(
+              group.length > 1 &&
+                "relative before:absolute before:inset-y-2.5 before:-left-3 before:w-[5px] before:rounded-full before:bg-fig",
+            )}
+          >
+            {group.length > 1 ? (
+              <span className="sr-only">Sin descanso entre estos ejercicios:</span>
+            ) : null}
+            {group.map((e) => (
+              <SheetButton
+                key={e.id}
+                title={e.name}
+                className="grid min-h-12 w-full grid-cols-[1fr_auto_auto] items-center gap-3 py-1 text-left"
+                label={
+                  <>
+                    <span className="text-[18px] leading-tight font-semibold">{e.name}</span>
+                    <span className="num text-note whitespace-nowrap text-mut">
+                      {e.schemeLabel}
+                    </span>
+                    <span className="num min-w-[74px] text-right text-[18px] font-extrabold whitespace-nowrap">
+                      {e.weightLabel}
+                    </span>
+                  </>
+                }
+              >
+                {details(e)}
+              </SheetButton>
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

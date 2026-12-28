@@ -16,7 +16,13 @@ import type { EngineConfig } from "@/lib/engine";
 import type { QueueOp } from "@/lib/offline/queue";
 
 import { addDays, daysBetween, placeDate, type IsoDate } from "./calendar";
-import { phaseSpans, resolveDay, type AthleteContext } from "./plan";
+import {
+  asTrained,
+  phaseSpans,
+  resolveDay,
+  type AthleteContext,
+  type TrainedOn,
+} from "./plan";
 
 /** Days sent ahead — what intervals.icu itself forwards to Garmin — and read back. */
 export const WATCH_DAYS = 7;
@@ -156,34 +162,43 @@ export function watchName(title: string, prescription: string): string {
 }
 
 /** The run the plan puts on a date, if it puts one. */
-function runOn(ctx: AthleteContext, config: EngineConfig, date: IsoDate) {
+function runOn(
+  ctx: AthleteContext,
+  config: EngineConfig,
+  sessions: TrainedOn[],
+  date: IsoDate,
+) {
   const placed = placeDate(phaseSpans(ctx.phases), date);
   // Outside the season `placeDate` clamps to its nearest day.
   if (!placed || placed.date !== date) return null;
   const phase = ctx.phases.find((p) => p.id === placed.phase.id)!;
+  const { week, absoluteWeek } = placed;
+  const opts = { ctx, config, phase, week, absoluteWeek };
   const day = resolveDay(
-    { ctx, config, phase, week: placed.week, absoluteWeek: placed.absoluteWeek },
+    { ...opts, ctx: asTrained(opts, sessions) },
     placed.dayIndex,
   );
   if (!day.slot || !day.sessionType.startsWith("run")) return null;
-  return { day, slot: day.slot, phase, week: placed.week };
+  return { day, slot: day.slot, phase, week };
 }
 
 /** The runs of the next `WATCH_DAYS` days, minus the dates in `skip`. */
 export function plannedRuns(input: {
   ctx: AthleteContext;
   config: EngineConfig;
+  /** Everything filed in the weeks looked at, strength included. */
+  sessions: TrainedOn[];
   today: IsoDate;
   skip: ReadonlySet<IsoDate>;
   watchLthr: number;
   everyStep: boolean;
 }): WatchRun[] {
-  const { ctx, config, today, skip, watchLthr, everyStep } = input;
+  const { ctx, config, sessions, today, skip, watchLthr, everyStep } = input;
   const runs: WatchRun[] = [];
 
   for (let i = 0; i < WATCH_DAYS; i++) {
     const date = addDays(today, i);
-    const run = skip.has(date) ? null : runOn(ctx, config, date);
+    const run = skip.has(date) ? null : runOn(ctx, config, sessions, date);
     if (!run) continue;
     const { day, slot, phase, week } = run;
 
@@ -256,10 +271,11 @@ export interface LoggedRun {
 export function recordedRuns(input: {
   ctx: AthleteContext;
   config: EngineConfig;
+  sessions: TrainedOn[];
   activities: readonly WatchActivity[];
   logged: ReadonlyMap<IsoDate, LoggedRun>;
 }): QueueOp[] {
-  const { ctx, config, activities, logged } = input;
+  const { ctx, config, sessions, activities, logged } = input;
   const longest = new Map<IsoDate, WatchActivity>();
   for (const a of activities) {
     if (a.seconds > (longest.get(a.date)?.seconds ?? 0)) longest.set(a.date, a);
@@ -267,7 +283,7 @@ export function recordedRuns(input: {
 
   return [...longest.values()].flatMap((a): QueueOp[] => {
     const log = logged.get(a.date);
-    const run = log?.closed ? null : runOn(ctx, config, a.date);
+    const run = log?.closed ? null : runOn(ctx, config, sessions, a.date);
     if (!run) return [];
     const { day, slot, phase, week } = run;
     return [

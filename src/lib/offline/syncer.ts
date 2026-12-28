@@ -191,7 +191,7 @@ async function doFlush(): Promise<SyncResponse | null> {
   }
   if (res.status === 409) {
     // Signed in but no active programme — nothing to sync against
-    // until one is activated from Ajustes → Datos.
+    // until one is activated from Temporada → Cambiar de plan.
     await noteBlocked("no_active_program");
     return { ok: false, error: "no_active_program" };
   }

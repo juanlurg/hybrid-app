@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { loadAthlete } from "@/lib/data/athlete";
 import { createClient, getUser } from "@/lib/supabase/server";
-import { startOfWeek, todayIso } from "@/lib/domain/calendar";
+import { daysBetween, startOfWeek, todayIso } from "@/lib/domain/calendar";
 
 import { OnboardingForm } from "./onboarding-form";
 
@@ -16,18 +16,11 @@ export default async function OnboardingPage() {
   if (athlete) redirect("/");
 
   const supabase = await createClient();
-  const [{ data: templates }, { data: profile }] = await Promise.all([
-    supabase
-      .from("programs")
-      .select("id, slug, name, goal, summary, starts_on, ends_on")
-      .eq("is_template", true)
-      .order("name"),
-    supabase
-      .from("profiles")
-      .select("display_name")
-      .eq("id", user.id)
-      .maybeSingle(),
-  ]);
+  const { data: templates } = await supabase
+    .from("programs")
+    .select("slug, name, goal, starts_on, race_on")
+    .eq("is_template", true)
+    .order("name");
 
   return (
     <OnboardingForm
@@ -35,9 +28,9 @@ export default async function OnboardingPage() {
         slug: t.slug ?? "",
         name: t.name,
         goal: t.goal,
-        summary: t.summary,
+        raceInDays:
+          t.starts_on && t.race_on ? daysBetween(t.starts_on, t.race_on) : null,
       }))}
-      defaultName={profile?.display_name ?? ""}
       defaultStart={startOfWeek(todayIso())}
     />
   );

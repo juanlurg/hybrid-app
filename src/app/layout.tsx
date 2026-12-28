@@ -1,26 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Gabarito } from "next/font/google";
 import "./globals.css";
 
-import { THEME_SCRIPT } from "@/lib/theme";
+import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const gabarito = Gabarito({
+  variable: "--font-gabarito",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "Bloques — entrenamiento híbrido",
   description:
-    "Fuerza y carrera en el mismo plan. El motor calcula el peso; tú solo levantas.",
+    "Fuerza y carrera en el mismo plan. La app calcula el peso; tú solo levantas.",
   applicationName: "Bloques",
   appleWebApp: {
     capable: true,
     title: "Bloques",
-    // No black band at the top any more: let iOS tint the status bar from
-    // `themeColor` instead of forcing white glyphs onto a light page.
+    // iOS tints the status bar from `themeColor`, the band's own ink.
     statusBarStyle: "default",
   },
   icons: {
@@ -31,8 +29,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f2e9e3" },
-    { media: "(prefers-color-scheme: dark)", color: "#1c1917" },
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
   ],
   width: "device-width",
   initialScale: 1,
@@ -50,10 +48,10 @@ export default function RootLayout({
     // exactly the attribute mismatch React would otherwise shout about.
     <html
       lang="es"
-      className={`${jakarta.variable} h-full`}
+      className={`${gabarito.variable} h-full`}
       suppressHydrationWarning
     >
-      <body className="flex min-h-full flex-col bg-bg text-ink antialiased">
+      <body className="k-paper flex min-h-full flex-col bg-field text-on antialiased">
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {children}
       </body>

@@ -98,7 +98,7 @@ export function filterOwnedChanges(
       c.exerciseId &&
       exercisesById.get(c.exerciseId)?.is_primary
     ) {
-      return "el básico no se toca: es el que dispara la regresión";
+      return "el básico no se toca: de él salen tus pesos";
     }
     if (c.op === "add_session") {
       const day = athlete.ctx.days.find(

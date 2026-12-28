@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { RunStructure } from "@/lib/engine/run";
 import { DEFAULT_ENGINE_CONFIG } from "@/lib/engine";
 
-import type { AthleteContext } from "./plan";
+import type { AthleteContext, TrainedOn } from "./plan";
 import {
   pairRuns,
   plannedRuns,
@@ -142,6 +142,7 @@ describe("plannedRuns", () => {
     plannedRuns({
       ctx,
       config: DEFAULT_ENGINE_CONFIG,
+      sessions: [],
       today,
       skip: new Set(skip),
       watchLthr: LTHR,
@@ -180,13 +181,24 @@ describe("recordedRuns", () => {
   const read = (
     activities: WatchActivity[],
     logged: Array<[string, LoggedRun]> = [],
+    sessions: TrainedOn[] = [],
   ) =>
     recordedRuns({
       ctx,
       config: DEFAULT_ENGINE_CONFIG,
+      sessions,
       activities,
       logged: new Map(logged),
     });
+
+  it("reads a week whose days were swapped as it was lived", () => {
+    // The template has the run on Tuesday; the bike was ridden that day.
+    const bike = [{ scheduled_on: "2026-12-22", slot_id: "bike", status: "done" as const }];
+    expect(read([run("2026-12-22")], [], bike)).toEqual([]);
+    expect(read([run("2026-12-24")], [], bike)).toMatchObject([
+      { key: { slotId: "run", scheduledOn: "2026-12-24", dayIndex: 3 } },
+    ]);
+  });
 
   it("logs a run against the one planned on its date", () => {
     expect(read([run("2026-12-22")])).toEqual([

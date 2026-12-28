@@ -1,424 +1,194 @@
 /**
- * The Bloques kit — the notebook.
- *
- * Warm paper, cards that float on soft shadows, one dark panel per screen
- * for the thing that matters now. Plus Jakarta Sans throughout. Every
- * screen is built from these so the "one lit thing" property survives
- * contact with real data.
+ * The Bloques kit. A screen stands on one field (`Screen kind`), and
+ * everything on it reads its colours from that field: `text-on`, `text-mut`,
+ * `bg-well`, `text-fig`, `bg-cta`. Nothing here knows which kind of day it
+ * is, and nothing floats: no cards, no shadows, no borders around boxes.
  */
 
-import { ChevronDown, ChevronLeft, Minus, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
+import type { SessionGroup } from "@/lib/domain/plan";
 
-/* ── labels and headers ──────────────────────────────────────── */
+export type Kind = SessionGroup | "paper";
 
-export function SectionLabel({
+/* ── the page ────────────────────────────────────────────────── */
+
+/** Every app screen. The shell and its tab bar take this field's colours. */
+export function Screen({
+  kind = "paper",
   children,
-  right,
   className,
 }: {
+  kind?: Kind;
   children: ReactNode;
-  right?: ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-baseline gap-2 px-5 pt-6", className)}>
-      <span className="flex-1 text-[17px] leading-tight font-extrabold tracking-[-0.01em] text-ink">
-        {children}
-      </span>
-      {right ? (
-        <span className="text-[13px] leading-none font-semibold text-mid">
-          {right}
-        </span>
-      ) : null}
+    <div
+      className={cn(
+        "screen flex flex-1 flex-col bg-field text-on",
+        `k-${kind}`,
+        className,
+      )}
+    >
+      {children}
     </div>
   );
 }
 
-/** The top of every screen: eyebrow, title, one line of context. */
-export function ScreenHeader({
-  eyebrow,
-  title,
-  subtitle,
-  right,
-  children,
-  className,
-}: {
-  eyebrow: string;
-  title?: ReactNode;
-  subtitle?: ReactNode;
-  right?: ReactNode;
-  children?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <header className={cn("flex-none px-5 pt-6 pb-1", className)}>
-      <div className="flex min-h-[30px] items-center gap-3">
-        {/* Ellipsis, not a second line: `right` is often a control. */}
-        <span className="min-w-0 flex-1 truncate text-[11px] leading-none font-bold tracking-[0.13em] text-clay uppercase">
-          {eyebrow}
-        </span>
-        {right}
-      </div>
-      {title ? (
-        <h1 className="mt-2 text-[32px] leading-[1.1] font-extrabold tracking-[-0.02em]">
-          {title}
-        </h1>
-      ) : null}
-      {subtitle ? (
-        <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
-          {subtitle}
-        </p>
-      ) : null}
-      {children}
-    </header>
-  );
-}
-
-/** Compact bar with a back arrow, for pushed screens. */
+/**
+ * The ink band on top of a screen that is not a day: its title, and the way
+ * back when it was pushed from another one.
+ */
 export function TopBar({
   title,
   href,
   right,
-  onBack,
 }: {
   title: string;
+  /** Where back goes. Absent on a destination of its own. */
   href?: string;
   right?: ReactNode;
-  onBack?: () => void;
 }) {
-  const arrow = <ChevronLeft aria-hidden size={18} strokeWidth={2.25} />;
-  const hit =
-    "flex h-10 w-10 flex-none items-center justify-center rounded-full bg-surface text-ink shadow-raised";
   return (
-    <div className="flex flex-none items-center gap-3 px-4 pt-4 pb-2">
-      {href ? (
-        <Link href={href} aria-label="Volver" className={cn(hit, "cursor-pointer")}>
-          {arrow}
-        </Link>
-      ) : (
-        <button type="button" aria-label="Volver" onClick={onBack} className={hit}>
-          {arrow}
-        </button>
-      )}
-      <span className="min-w-0 flex-1 truncate text-center text-[15px] leading-tight font-extrabold">
-        {title}
-      </span>
-      {/* Keeps the title centred when there is nothing on the right. */}
-      <span className="flex min-w-10 flex-none justify-end text-[12.5px] leading-none font-semibold text-mid">
+    <header className="k-ink sticky top-0 z-20 bg-field pt-[env(safe-area-inset-top)] text-on">
+      <div className="mx-auto flex h-15 w-full max-w-[600px] items-center gap-1 pr-[22px] pl-2">
+        {href ? (
+          <Link
+            href={href}
+            aria-label="Volver"
+            className="flex h-12 w-12 flex-none items-center justify-center"
+          >
+            <ChevronLeft aria-hidden size={26} strokeWidth={2.5} />
+          </Link>
+        ) : (
+          <span className="w-2.5" />
+        )}
+        <h1 className="min-w-0 flex-1 truncate text-lead">{title}</h1>
         {right}
-      </span>
-    </div>
-  );
-}
-
-/* ── surfaces ────────────────────────────────────────────────── */
-
-/** The card. Everything that is not the page sits in one of these. */
-export function Card({
-  children,
-  className,
-  ...rest
-}: ComponentProps<"div">) {
-  return (
-    <div
-      className={cn(
-        "rounded-3xl bg-surface px-5 py-5 shadow-card",
-        className,
-      )}
-      {...rest}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** Outlined box used for secondary panels. */
-export function Framed({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "rounded-2xl bg-surface px-4 py-3.5 shadow-card",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-/**
- * A reference block folded behind its own summary. `details` keeps the body
- * mounted, so anything stateful inside survives an open/close.
- */
-export function Fold({
-  title,
-  summary,
-  children,
-  className,
-}: {
-  title: string;
-  summary: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <details
-      className={cn(
-        "group mx-5 rounded-2xl bg-surface shadow-card",
-        className,
-      )}
-    >
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] leading-tight font-bold">
-            {title}
-          </span>
-          <span className="mt-1 block text-[12.5px] leading-[1.35] font-medium text-mid">
-            {summary}
-          </span>
-        </span>
-        <ChevronDown
-          aria-hidden
-          size={18}
-          className="flex-none text-faint transition-transform group-open:rotate-180"
-        />
-      </summary>
-      <div className="rounded-b-2xl border-t border-line px-4 pt-3.5 pb-4">
-        {children}
       </div>
-    </details>
+    </header>
   );
 }
 
-/* ── numbers ─────────────────────────────────────────────────── */
-
-/**
- * Font size for a lit number that has to fit its box at any length. The
- * box is an `@container`; the size shrinks with the characters, so
- * "112,5" sits where "70" does instead of truncating or overlapping.
- * `reservePx` is what shares the box: the unit and its gap.
- */
-export function fitFontSize(text: string, maxPx: number, reservePx: number) {
-  // ~0.55 em per digit in the display face at -0.04em tracking.
-  const ems = 0.56 * Math.max(1, text.length);
-  return {
-    fontSize: `min(${maxPx}px, calc((100cqw - ${reservePx}px) / ${ems.toFixed(2)}))`,
-  };
-}
-
-/** The lit number. There is one of these per screen, and only one. */
-export function HeroNumber({ value, unit }: { value: ReactNode; unit: string }) {
-  return (
-    <div className="mt-2 flex items-baseline gap-2.5">
-      <span className="num text-[62px] leading-[0.95] font-extrabold tracking-[-0.04em] text-clay">
-        {value}
-      </span>
-      <span className="text-[20px] leading-none font-bold text-mid">
-        {unit}
-      </span>
-    </div>
-  );
-}
-
-export function StatGrid({
-  items,
-  columns = 2,
+/** The date over the title, the title as large as the day deserves. */
+export function Title({
+  over,
+  children,
+  under,
 }: {
-  items: Array<{ value: ReactNode; unit?: string; label: string; tone?: string }>;
-  columns?: 2 | 3 | 4;
+  over?: ReactNode;
+  children: ReactNode;
+  under?: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "grid gap-2 px-5 pt-3",
-        columns === 2 && "grid-cols-2",
-        columns === 3 && "grid-cols-3",
-        columns === 4 && "grid-cols-2 sm:grid-cols-4",
-      )}
+    <header className="pt-5">
+      {over ? <p className="text-note font-semibold text-mut">{over}</p> : null}
+      <h1 className="mt-1.5 text-title text-balance text-fig [@media(max-height:700px)]:text-[50px]">
+        {children}
+      </h1>
+      {under ? <p className="mt-3 text-note text-mut">{under}</p> : null}
+    </header>
+  );
+}
+
+/** A full-bleed stretch of a screen, on its own field when it has a kind. */
+export function Section({
+  kind,
+  title,
+  right,
+  children,
+  className,
+  id,
+}: {
+  kind?: Kind;
+  title?: ReactNode;
+  right?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  id?: string;
+}) {
+  return (
+    <section
+      id={id}
+      className={cn("scroll-mt-16 bg-field py-7 text-on", kind && `k-${kind}`, className)}
     >
-      {items.map((item) => (
-        <div
-          key={item.label}
-          className="rounded-xl bg-surface p-3.5 shadow-raised"
-        >
-          <div className="flex items-baseline gap-1">
-            <span
-              className={cn(
-                "num text-[26px] leading-none font-extrabold tracking-[-0.02em]",
-                item.tone,
-              )}
-            >
-              {item.value}
-            </span>
-            {item.unit ? (
-              <span className="text-[13px] leading-none font-bold text-mid">
-                {item.unit}
+      <div className="column">
+        {title ? (
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="text-head text-fig">{title}</h2>
+            {right ? (
+              <span className="num flex-none text-note font-semibold text-mut">
+                {right}
               </span>
             ) : null}
           </div>
-          <div className="mt-1.5 text-[12px] leading-[1.3] font-semibold text-mid">
-            {item.label}
-          </div>
-        </div>
-      ))}
-    </div>
+        ) : null}
+        {children}
+      </div>
+    </section>
   );
 }
 
 /* ── rows ────────────────────────────────────────────────────── */
 
-/** One card, rows inside it. Rows are padded hit areas, not boxes. */
-export function RowStack({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
+/** Rows parted by a hairline of the field. */
+export function List({ children, className }: ComponentProps<"div">) {
   return (
-    <div
-      className={cn(
-        "mx-5 flex flex-col gap-0.5 rounded-2xl bg-surface p-1.5 shadow-card",
-        className,
-      )}
-    >
-      {children}
-    </div>
+    <div className={cn("divide-y-2 divide-line", className)}>{children}</div>
   );
 }
 
-export function Row({ children, className, ...rest }: ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("rounded-lg px-2.5 py-2.5", className)}
-      {...rest}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** Coloured tile (icon) or spine + title/subtitle + right-hand figures. */
-export function SessionRow({
-  accent,
+/**
+ * The one row: a name with a line under it, a value at the right. With
+ * `href` or `onClick` the whole row is the target and shows a chevron.
+ */
+export function Row({
   title,
-  subtitle,
-  primary,
-  secondary,
-  status,
-  statusTone,
-  muted,
-  onClick,
+  sub,
+  value,
+  lead,
   href,
-  icon,
-  expanded,
+  onClick,
+  chevron = true,
   className,
 }: {
-  accent: string;
-  /** For a row that opens in place. */
-  expanded?: boolean;
-  /** Replaces the spine with a tinted tile holding this icon. */
-  icon?: ReactNode;
   title: ReactNode;
-  subtitle?: ReactNode;
-  primary?: ReactNode;
-  secondary?: ReactNode;
-  status?: string;
-  statusTone?: string;
-  muted?: boolean;
-  onClick?: () => void;
+  sub?: ReactNode;
+  /** A short value, or a control (toggle, stepper) on a row without a tap. */
+  value?: ReactNode;
+  /** A mark before the name. */
+  lead?: ReactNode;
   href?: string;
+  onClick?: () => void;
+  chevron?: boolean;
   className?: string;
 }) {
+  const taps = Boolean(href || onClick);
   const body = (
-    <div className="flex w-full items-center gap-3 text-left">
-      {icon ? (
-        <span
-          className="flex h-9 w-9 flex-none items-center justify-center rounded-md"
-          style={{
-            color: accent,
-            background: `color-mix(in srgb, ${accent} 14%, var(--surface))`,
-          }}
-        >
-          {icon}
-        </span>
-      ) : (
-        <div
-          className="h-8 w-1 flex-none rounded-full"
-          style={{ background: accent }}
-        />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span
-            className={cn(
-              "truncate text-[15px] leading-[1.25] font-bold",
-              muted && "font-semibold text-mid",
-            )}
-          >
-            {title}
-          </span>
-          {status ? (
-            <span
-              className={cn(
-                "flex-none text-[11px] leading-none font-bold",
-                statusTone,
-              )}
-            >
-              {status}
-            </span>
-          ) : null}
-        </div>
-        {subtitle ? (
-          <div
-            className={cn(
-              "mt-0.5 truncate text-[12.5px] leading-[1.35] font-medium",
-              muted ? "text-faint" : "text-mid",
-            )}
-          >
-            {subtitle}
-          </div>
+    <>
+      {lead}
+      <span className="min-w-0 flex-1">
+        <span className="block text-name">{title}</span>
+        {sub ? (
+          <span className="mt-0.5 block text-note text-mut">{sub}</span>
         ) : null}
-      </div>
-      {primary || secondary ? (
-        <div className="flex-none text-right">
-          {primary ? (
-            <div
-              className={cn(
-                "num text-[15px] leading-none font-bold",
-                muted && "text-faint",
-              )}
-            >
-              {primary}
-            </div>
-          ) : null}
-          {secondary ? (
-            <div
-              className={cn(
-                "mt-1 text-[11px] leading-none",
-                muted ? "text-faint" : "text-mid",
-              )}
-            >
-              {secondary}
-            </div>
-          ) : null}
-        </div>
+      </span>
+      {value != null ? (
+        <span className="num flex-none text-right text-note font-semibold text-mut">
+          {value}
+        </span>
       ) : null}
-    </div>
+      {taps && chevron ? (
+        <ChevronRight aria-hidden size={20} strokeWidth={2.5} className="-mr-1 flex-none text-mut" />
+      ) : null}
+    </>
   );
-
   const classes = cn(
-    "block rounded-lg px-2.5 py-2.5",
+    "flex min-h-15 w-full items-center gap-3 py-2.5 text-left",
     className,
   );
   if (href) {
@@ -430,12 +200,7 @@ export function SessionRow({
   }
   if (onClick) {
     return (
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={onClick}
-        className={cn(classes, "w-full")}
-      >
+      <button type="button" onClick={onClick} className={classes}>
         {body}
       </button>
     );
@@ -443,52 +208,99 @@ export function SessionRow({
   return <div className={classes}>{body}</div>;
 }
 
+/** Something folded behind its own row. `details` keeps the body mounted. */
+export function Fold({
+  title,
+  sub,
+  children,
+  className,
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <details className={cn("group/fold", className)}>
+      <summary className="flex min-h-15 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block text-name">{title}</span>
+          {sub ? (
+            <span className="mt-0.5 block text-note text-mut">{sub}</span>
+          ) : null}
+        </span>
+        <ChevronDown
+          aria-hidden
+          size={22}
+          strokeWidth={2.5}
+          className="flex-none text-mut transition-transform group-open/fold:rotate-180"
+        />
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
+  );
+}
+
+/* ── numbers ─────────────────────────────────────────────────── */
+
+/**
+ * Font size for a figure that has to fit its box at any length. The box is
+ * an `@container`; the size shrinks with the characters, so "112,5" sits
+ * where "70" does instead of truncating or overlapping. `reservePx` is what
+ * shares the box: the unit and its gap.
+ */
+export function fitFontSize(text: string, maxPx: number, reservePx: number) {
+  // ~0.55 em per digit at -0.055em tracking.
+  const ems = 0.56 * Math.max(1, text.length);
+  return {
+    fontSize: `min(${maxPx}px, calc((100cqw - ${reservePx}px) / ${ems.toFixed(2)}))`,
+  };
+}
+
+/** A figure and its unit on one line. */
+export function Figure({
+  value,
+  unit,
+  className,
+}: {
+  value: ReactNode;
+  unit?: string;
+  className?: string;
+}) {
+  return (
+    <span className={cn("num text-figure whitespace-nowrap text-fig", className)}>
+      {value}
+      {unit ? (
+        <span className="ml-[0.22em] text-[0.42em] font-bold tracking-normal">
+          {unit}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /* ── controls ────────────────────────────────────────────────── */
 
 export function Chip({
   active,
-  children,
   className,
   ...rest
 }: ComponentProps<"button"> & { active?: boolean }) {
   return (
     <button
       type="button"
+      aria-pressed={active}
       className={cn(
-        "flex h-10 flex-none items-center rounded-full px-3.5 text-[13px] leading-none font-bold whitespace-nowrap",
-        active
-          ? "bg-strength text-on-strength"
-          : "bg-soft text-ink",
+        "flex min-h-11 min-w-12 flex-none items-center justify-center rounded-md px-4 text-note font-bold whitespace-nowrap disabled:opacity-40",
+        active ? "bg-cta text-on-cta" : "bg-well text-on",
         className,
       )}
       {...rest}
-    >
-      {children}
-    </button>
+    />
   );
 }
 
-/** Read-only chip — the prescription facts under the lit number. */
-export function Tag({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn(
-        "flex h-8 items-center rounded-full bg-soft px-3 text-[13px] leading-none font-bold",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-/** Segmented control — the tab strip pattern. */
+/** One value out of a few, all in sight. */
 export function Segmented<T extends string>({
   value,
   options,
@@ -501,12 +313,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "flex gap-1 rounded-full bg-quiet p-1",
-        className,
-      )}
-    >
+    <div className={cn("flex gap-1 rounded-md bg-well p-1", className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -514,8 +321,8 @@ export function Segmented<T extends string>({
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-9 min-w-0 flex-auto truncate rounded-full px-2 text-[13px] leading-none font-bold",
-            value === o.value ? "bg-surface text-ink shadow-raised" : "text-mid",
+            "h-10 min-w-0 flex-auto truncate rounded-sm px-2.5 text-note leading-none font-bold",
+            value === o.value ? "bg-cta text-on-cta" : "text-on",
           )}
         >
           {o.label}
@@ -530,40 +337,35 @@ export function Stepper({
   onDecrement,
   onIncrement,
   label,
-  compact,
 }: {
   value: ReactNode;
   onDecrement: () => void;
   onIncrement: () => void;
-  label?: string;
-  compact?: boolean;
+  /** What it moves, for the screen reader: "series", "el paso de polea". */
+  label: string;
 }) {
-  const button = "flex h-10 w-10 items-center justify-center text-body";
+  const button =
+    "flex h-11 w-11 flex-none items-center justify-center rounded-md bg-well text-on";
   return (
-    <div className="flex h-10 flex-none items-center rounded-full bg-soft">
+    <div className="flex flex-none items-center gap-1">
       <button
         type="button"
-        aria-label={label ? `Bajar ${label}` : "Bajar"}
+        aria-label={`Bajar ${label}`}
         onClick={onDecrement}
         className={button}
       >
-        <Minus aria-hidden size={16} />
+        <Minus aria-hidden size={18} strokeWidth={2.75} />
       </button>
-      <div
-        className={cn(
-          "num flex items-center justify-center text-[14px] leading-none font-bold",
-          compact ? "min-w-8" : "min-w-[58px]",
-        )}
-      >
+      <span className="num min-w-16 text-center text-name whitespace-nowrap text-on">
         {value}
-      </div>
+      </span>
       <button
         type="button"
-        aria-label={label ? `Subir ${label}` : "Subir"}
+        aria-label={`Subir ${label}`}
         onClick={onIncrement}
         className={button}
       >
-        <Plus aria-hidden size={16} />
+        <Plus aria-hidden size={18} strokeWidth={2.75} />
       </button>
     </div>
   );
@@ -586,129 +388,114 @@ export function Toggle({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cn(
-        // The pill is 30px tall; the target around it is 44.
-        "relative flex h-[30px] w-[50px] flex-none items-center rounded-full p-[3px] transition-colors after:absolute after:inset-x-0 after:-inset-y-[7px]",
-        checked ? "bg-strength" : "bg-hairline",
+        // The pill is 34px tall; the target around it is 44.
+        "relative h-[34px] w-[58px] flex-none rounded-full after:absolute after:inset-x-0 after:-inset-y-[5px]",
+        checked ? "bg-cta" : "bg-well inset-ring-2 inset-ring-mut",
       )}
     >
       <span
         className={cn(
-          "h-6 w-6 rounded-full bg-surface shadow-raised transition-[margin] duration-100",
-          checked ? "ml-5" : "ml-0",
+          "absolute top-1.5 h-[22px] w-[22px] rounded-full transition-[left] duration-150",
+          checked ? "left-[30px] bg-on-cta" : "left-1.5 bg-mut",
         )}
       />
     </button>
   );
 }
 
-/* ── actions ─────────────────────────────────────────────────── */
-
-const BAR =
-  "flex h-14 w-full items-center justify-center gap-2.5 rounded-xl text-[16px] leading-none font-bold active:opacity-85 disabled:opacity-40 disabled:shadow-none";
-
-function barTone(tone: "ink" | "strength" | "run") {
-  return tone === "strength"
-    ? "bg-strength text-on-strength shadow-cta"
-    : tone === "run"
-      ? "bg-run text-on-run shadow-cta-run"
-      : "bg-panel text-on-panel shadow-panel";
-}
-
-/** The action at the bottom of a screen. Inset, not full-bleed. */
-export function ActionBar({
-  children,
-  tone = "strength",
+/** A labelled input. `inputMode="decimal"` for anything with a comma. */
+export function Field({
+  label,
+  hint,
+  unit,
   className,
   ...rest
-}: ComponentProps<"button"> & { tone?: "ink" | "strength" | "run" }) {
+}: ComponentProps<"input"> & { label: string; hint?: ReactNode; unit?: string }) {
   return (
-    <div className={cn("flex-none px-4 pt-3.5 pb-3", className)}>
-      <button type="button" className={cn(BAR, barTone(tone))} {...rest}>
+    <label className="block">
+      <span className="block text-note font-semibold text-mut">{label}</span>
+      <span className="relative mt-1.5 block">
+        <input
+          className={cn(
+            "h-14 w-full rounded-lg bg-well px-4 text-name text-on",
+            unit && "pr-16",
+            className,
+          )}
+          {...rest}
+        />
+        {unit ? (
+          <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-note font-semibold text-mut">
+            {unit}
+          </span>
+        ) : null}
+      </span>
+      {hint ? (
+        <span className="mt-1.5 block text-small text-mut">{hint}</span>
+      ) : null}
+    </label>
+  );
+}
+
+/* ── actions ─────────────────────────────────────────────────── */
+
+type Tone = "main" | "quiet";
+
+/** The action. `quiet` is the one beside it, never a second main. */
+export function ctaClass(tone: Tone = "main") {
+  return cn(
+    "flex min-h-16 items-center justify-center gap-2.5 rounded-xl text-center font-extrabold tracking-[-0.01em] active:scale-[0.98] active:opacity-100 disabled:opacity-40",
+    tone === "main"
+      ? "flex-1 bg-cta px-5 text-[22px] leading-tight text-on-cta"
+      : "flex-none bg-well px-5 text-[18px] leading-tight text-on",
+  );
+}
+
+export function Cta({
+  tone,
+  className,
+  ...rest
+}: ComponentProps<"button"> & { tone?: Tone }) {
+  return (
+    <button type="button" className={cn(ctaClass(tone), className)} {...rest} />
+  );
+}
+
+export function CtaLink({
+  tone,
+  className,
+  ...rest
+}: ComponentProps<typeof Link> & { tone?: Tone }) {
+  return <Link className={cn(ctaClass(tone), className)} {...rest} />;
+}
+
+/** Holds the screen's action above the tab bar while the page scrolls. */
+export function ActionBar({ children, className }: ComponentProps<"div">) {
+  return (
+    <div className="sticky bottom-(--nav) z-10 mt-auto mb-(--nav) border-t-2 border-line bg-field pt-2 pb-2 md:bottom-0 md:mb-0 md:pb-6">
+      <div className={cn("mx-auto flex w-full max-w-[600px] gap-2.5 px-[22px]", className)}>
         {children}
-      </button>
+      </div>
     </div>
   );
 }
 
-export function LinkBar({
-  href,
-  children,
-  tone = "strength",
-  className,
-}: {
-  href: string;
-  children: ReactNode;
-  tone?: "ink" | "strength" | "run";
-  className?: string;
-}) {
-  return (
-    <div className={cn("flex-none px-4 pt-3.5 pb-3", className)}>
-      <Link href={href} className={cn(BAR, barTone(tone))}>
-        {children}
-      </Link>
-    </div>
+/** An action in the run of the text: underlined, with a full-height target. */
+export function linkClass(className?: string) {
+  return cn(
+    "inline-flex min-h-11 items-center gap-1.5 text-note font-bold underline decoration-2 underline-offset-4 disabled:opacity-40",
+    className,
   );
 }
 
 /* ── notes ───────────────────────────────────────────────────── */
 
-/** The engine talking: the dark panel, a coloured eyebrow. */
-export function Callout({
-  eyebrow,
-  eyebrowTone = "text-clay-panel",
-  children,
-  action,
-  className,
-}: {
-  eyebrow: string;
-  eyebrowTone?: string;
-  children: ReactNode;
-  action?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "rounded-3xl bg-panel px-5 py-4 text-on-panel shadow-panel",
-        className,
-      )}
-    >
-      <div className="flex items-baseline gap-2">
-        <span
-          className={cn(
-            "text-[11px] leading-none font-bold tracking-[0.13em] uppercase",
-            eyebrowTone,
-          )}
-        >
-          {eyebrow}
-        </span>
-        {action ? <span className="ml-auto">{action}</span> : null}
-      </div>
-      <div className="mt-2 text-[13px] leading-[1.5] font-medium text-panel-soft">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-const NOTE_TONE = {
-  warn: "bg-warn-soft text-clay-dim",
-  clay: "bg-clay-soft text-clay",
-  run: "bg-run-soft text-run",
-  quiet: "bg-quiet text-mid",
-} as const;
-
-/** A note on the page: a tinted icon tile, a bold line, one sentence. */
+/** One thing the athlete should know here, ruled above and below. */
 export function Note({
-  icon,
-  tone = "warn",
   title,
   children,
   action,
   className,
 }: {
-  icon: ReactNode;
-  tone?: keyof typeof NOTE_TONE;
   title: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
@@ -717,71 +504,24 @@ export function Note({
   return (
     <div
       className={cn(
-        "flex items-start gap-3 rounded-2xl bg-surface px-4 py-3.5 shadow-card",
+        "flex items-center justify-between gap-3 border-y-[3px] border-on py-3",
         className,
       )}
     >
-      <span
-        className={cn(
-          "flex h-9 w-9 flex-none items-center justify-center rounded-md",
-          NOTE_TONE[tone],
-        )}
-      >
-        {icon}
-      </span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span className="flex-1 text-[14px] leading-[1.3] font-bold">
-            {title}
-          </span>
-          {action}
-        </div>
-        {children ? (
-          <div className="mt-1 text-[13px] leading-[1.45] font-medium text-mid">
-            {children}
-          </div>
-        ) : null}
+        <p className="text-name">{title}</p>
+        {children ? <div className="mt-0.5 text-note text-mut">{children}</div> : null}
       </div>
+      {action}
     </div>
   );
 }
 
-/** A left-ruled warning, used by the plan validator. */
-export function RuleNote({
-  tone,
-  title,
-  children,
-}: {
-  tone: string;
-  title: string;
-  children?: ReactNode;
-}) {
+/** Something went wrong, in the field's own alert ink. */
+export function Problem({ children }: { children: ReactNode }) {
   return (
-    <div
-      className="rounded-r-sm border-l-[4px] py-0.5 pl-3"
-      style={{ borderColor: tone }}
-    >
-      <div className="text-[14px] leading-[1.3] font-bold">
-        {title}
-      </div>
-      {children ? (
-        <div className="mt-1.5 text-[12.5px] leading-[1.5] text-mid">
-          {children}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-export function Footnote({ children }: { children: ReactNode }) {
-  return (
-    <p className="px-6 py-4 text-[12.5px] leading-[1.5] font-medium text-mid">
+    <p role="alert" className="py-2 text-note font-bold text-alert">
       {children}
     </p>
   );
 }
-
-/*
- * The plate breakdown is no longer a component: Hoy renders it as a `Tag`
- * and the runner gives it its own labelled row under the hero.
- */

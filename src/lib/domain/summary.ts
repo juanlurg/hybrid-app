@@ -5,7 +5,7 @@
  */
 
 import { formatWeight } from "@/lib/engine";
-import { weightLabelFor, type LoadMode } from "./plan";
+import { weightLabelFor, type LoadMode, type ResolvedExercise } from "./plan";
 
 /** The slice of a set log the summary needs — server row or local entry. */
 export interface SummarySetRow {
@@ -70,6 +70,49 @@ export function summarise(
           ? "—"
           : `${formatWeight(loggedKg)} kg`),
   };
+}
+
+/** One exercise the next time it comes up, against what it went on today. */
+export interface NextLoad {
+  next: ResolvedExercise;
+  /** Null when nothing was logged for it. */
+  fromKg: number | null;
+}
+
+/**
+ * Which loads are different the next time. `fromKg` is the load most sets
+ * went on (the first one on a tie), so a last set worked up for a re-test
+ * does not read as the weight of the day; the other end is the engine's
+ * own. A basic a miss acted on (`struck`) is listed even when its load stays,
+ * because staying put is its news, and so is a basic nobody did, which still
+ * moves with its week.
+ */
+export function nextLoads(
+  pairs: Array<{
+    next: ResolvedExercise;
+    rows: SummarySetRow[];
+    struck: boolean;
+  }>,
+): { moves: NextLoad[]; same: number } {
+  const moves: NextLoad[] = [];
+  let same = 0;
+  for (const { next, rows, struck } of pairs) {
+    const kgs = rows.flatMap((r) =>
+      r.weight_kg == null ? [] : [Number(r.weight_kg)],
+    );
+    const times = (kg: number) => kgs.filter((k) => k === kg).length;
+    const fromKg = kgs.length
+      ? kgs.reduce((best, kg) => (times(kg) > times(best) ? kg : best))
+      : null;
+    const news =
+      next.weightKg != null &&
+      (fromKg == null
+        ? next.isPrimary
+        : fromKg !== next.weightKg || struck || next.breakdown?.isHeld);
+    if (news) moves.push({ next, fromKg });
+    else same += 1;
+  }
+  return { moves, same };
 }
 
 /** "52′", "1 h 05′". Never a bare number of seconds. */

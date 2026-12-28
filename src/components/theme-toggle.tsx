@@ -12,7 +12,7 @@ const OPTIONS: Array<{ value: ThemePref; label: string }> = [
 ];
 
 /* The preference lives in localStorage, so it is an external store: the
-   chips read it rather than mirroring it into React state. */
+   control reads it rather than mirroring it into React state. */
 const listeners = new Set<() => void>();
 
 function subscribe(onChange: () => void) {

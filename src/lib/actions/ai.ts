@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { loadAthlete, type LoadedAthlete } from "@/lib/data/athlete";
+import { restoreExercise } from "@/lib/actions/program";
 import { queueWatchSync } from "@/lib/data/watch-sync";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -44,15 +45,17 @@ type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
 
 /* ── one repair retry ────────────────────────────────────────── */
 
+const NO_KEY = "El entrenador no está disponible: falta su clave de IA en el servidor.";
+
 /** Short Spanish copy for an API-level failure — never the raw SDK text. */
 function geminiErrorCopy(error: GeminiCallError): string {
   if (error.status === 429) {
-    return "Gemini está al límite de peticiones. Espera un minuto y vuelve a intentarlo.";
+    return "El entrenador está al límite de peticiones. Espera un minuto y vuelve a intentarlo.";
   }
   if (error.status != null && error.status >= 500) {
-    return "Gemini no responde ahora mismo. Inténtalo en un rato.";
+    return "El entrenador no responde ahora mismo. Inténtalo en un rato.";
   }
-  return "No hay respuesta de Gemini. Revisa la conexión e inténtalo de nuevo.";
+  return "El entrenador no responde. Revisa la conexión e inténtalo de nuevo.";
 }
 
 /**
@@ -106,7 +109,7 @@ async function generateWithRepair<S extends z.ZodTypeAny>(
     if (parsed.success) return { data: parsed.data, usage };
     return {
       error:
-        "La propuesta de la IA no encaja con el formato ni tras reintentarlo. Prueba a reformular la pregunta.",
+        "No se ha entendido la respuesta del entrenador. Prueba a pedirlo de otra forma.",
     };
   } catch (cause) {
     if (cause instanceof MissingApiKeyError) throw cause;
@@ -187,8 +190,17 @@ async function restoreSnapshot(
   // program_exercises row fires set_logs' ON DELETE SET NULL, and
   // re-inserting the same id does NOT bring those history links back.
   // Surviving rows are updated in place; only strays the snapshot lacks
-  // are deleted.
+  // are deleted. A row the batch removed goes back through the same undo
+  // as a delete by hand, which ties its logged sets again.
   if (snapshot.exercises.length > 0) {
+    const { data: present } = await supabase
+      .from("program_exercises")
+      .select("id")
+      .in("id", snapshot.exercises.map((e) => e.id));
+    const there = new Set((present ?? []).map((e) => e.id));
+    for (const row of snapshot.exercises) {
+      if (!there.has(row.id)) await restoreExercise(row);
+    }
     await supabase
       .from("program_exercises")
       .upsert(snapshot.exercises, { onConflict: "id" });
@@ -279,7 +291,7 @@ export async function proposeChanges(
     return {
       ok: false,
       needsApiKey: true,
-      error: new MissingApiKeyError().message,
+      error: NO_KEY,
     };
   }
 
@@ -411,7 +423,7 @@ export async function proposeChanges(
     .select("id, status")
     .single();
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: "No se ha podido guardar la propuesta. Inténtalo otra vez." };
 
   revalidatePath("/editor");
   return {
@@ -429,6 +441,38 @@ export async function proposeChanges(
 }
 
 /* ── apply ───────────────────────────────────────────────────── */
+
+/**
+ * What a catalogue entry brings to a row that is not tied to a lift: a
+ * barbell lift lands pinned at a rackable weight, because only a basic takes
+ * its load from an RM.
+ */
+function catalogRow(
+  cat: Pick<
+    Database["public"]["Tables"]["exercises"]["Row"],
+    "id" | "slug" | "modality" | "equipment"
+  >,
+  athlete: LoadedAthlete,
+) {
+  const loadMode = cat.modality === "engine" ? "fixed" : cat.modality;
+  return {
+    exercise_id: cat.id,
+    equipment: cat.equipment,
+    load_mode: loadMode,
+    lift_key: null,
+    effort: TIMED_SLUGS.has(cat.slug) ? "seconds" : "reps",
+    fixed_weight_kg:
+      loadMode === "fixed"
+        ? seedWeightKg(cat.equipment, athlete.config)
+        : loadMode === "weighted_bodyweight"
+          ? 0
+          : null,
+  };
+}
+
+/** Reps where the coach gave none; on timed work the pair is seconds. */
+const defaultRange = (timed: boolean) =>
+  timed ? { rep_min: 20, rep_max: 30 } : { rep_min: 8, rep_max: 10 };
 
 export async function applyProposal(
   proposalId: string,
@@ -473,7 +517,7 @@ export async function applyProposal(
   );
 
   if (accepted.length === 0)
-    return { ok: false, error: "No has seleccionado ningún cambio aplicable." };
+    return { ok: false, error: "Ninguno de los cambios marcados se puede aplicar ya." };
 
   const snapshot = snapshotOf(athlete, phaseId);
 
@@ -528,24 +572,16 @@ export async function applyProposal(
 
       case "add_exercise": {
         const cat = catalog.get(op.exerciseSlug!)!;
+        const range = defaultRange(TIMED_SLUGS.has(cat.slug));
         ({ error } = await supabase.from("program_exercises").insert({
           slot_id: op.slotId!,
           position: positionOf(op.slotId!),
-          exercise_id: cat.id,
+          ...catalogRow(cat, athlete),
           name: op.name ?? cat.name,
           sets: op.sets ?? 3,
-          rep_min: op.repMin ?? 8,
-          rep_max: op.repMax ?? 10,
+          rep_min: op.repMin ?? range.rep_min,
+          rep_max: op.repMax ?? range.rep_max,
           rest_seconds: op.restSeconds ?? cat.default_rest_seconds,
-          load_mode: cat.modality,
-          equipment: cat.equipment,
-          effort: TIMED_SLUGS.has(cat.slug) ? "seconds" : "reps",
-          fixed_weight_kg:
-            cat.modality === "fixed"
-              ? seedWeightKg(cat.equipment, athlete.config)
-              : cat.modality === "weighted_bodyweight"
-                ? 0
-                : null,
           notes: op.why ?? "",
         }));
         break;
@@ -563,17 +599,20 @@ export async function applyProposal(
       }
 
       case "rename_exercise": {
-        // A rename is a catalogue substitution: id, equipment and load
-        // mode follow the new exercise, the scheme stays.
+        // A rename is a catalogue substitution: load and equipment are the
+        // new exercise's, the old one's cue goes and the scheme stays.
         const cat = catalog.get(op.exerciseSlug!)!;
+        const timed = TIMED_SLUGS.has(cat.slug);
+        const before = snapshot.exercises.find((e) => e.id === op.exerciseId);
         ({ error } = await supabase
           .from("program_exercises")
           .update({
+            ...catalogRow(cat, athlete),
             name: op.name ?? cat.name,
-            exercise_id: cat.id,
-            equipment: cat.equipment,
-            load_mode: cat.modality,
-            effort: TIMED_SLUGS.has(cat.slug) ? "seconds" : "reps",
+            tag: "",
+            notes: "",
+            // Reps mean nothing on timed work, nor seconds on the rest.
+            ...(timed !== (before?.effort === "seconds") ? defaultRange(timed) : {}),
           })
           .eq("id", op.exerciseId!)
           .eq("is_primary", false));
@@ -619,10 +658,10 @@ export async function applyProposal(
       case "set_wave": {
         if (waveTarget === "fixed") {
           error = {
-            message: "esta fase va a porcentaje fijo: no hay ola que editar",
+            message: "esta fase va siempre al mismo porcentaje",
           };
         } else if (op.waveIndex! >= wave.length) {
-          error = { message: "paso de la ola fuera de rango" };
+          error = { message: "esa semana no está en el ciclo" };
         } else {
           wave[op.waveIndex!] = op.waveValue!;
           waveTouched = true;
@@ -708,14 +747,14 @@ export async function applyProposal(
             .from("programs")
             .update({ wave })
             .eq("id", athlete.ctx.program.id);
-    if (error) failures.push(`Ola: ${error.message}`);
+    if (error) failures.push(`Porcentajes: ${error.message}`);
   }
 
   if (failures.length > 0) {
     await restoreSnapshot(supabase, athlete, snapshot);
     return {
       ok: false,
-      error: `No se ha aplicado nada — algo falló a mitad y el plan ha vuelto a como estaba. (${failures[0]})`,
+      error: `No se ha aplicado nada: algo ha fallado a mitad y el plan sigue como estaba. (${failures[0]})`,
     };
   }
 
@@ -725,7 +764,7 @@ export async function applyProposal(
   // every unrelated change forever.
   const slotsForRules = athlete.ctx.slots
     .filter((s) => s.phase_id === phaseId)
-    .map((s) => ({ id: s.id, label: s.label, sessionType: s.session_type }));
+    .map((s) => ({ id: s.id, label: s.title, sessionType: s.session_type }));
   const preWarnings = planWarnings({
     slots: slotsForRules,
     exercises: snapshot.exercises.map((e) => ({
@@ -771,7 +810,7 @@ export async function applyProposal(
     await restoreSnapshot(supabase, athlete, snapshot);
     return {
       ok: false,
-      error: `El lote dejaría el plan en un estado inválido y se ha deshecho entero: ${blocking.join(" · ")}.`,
+      error: `No se ha aplicado nada. Con esos cambios la semana quedaría mal: ${blocking.join(", ")}.`,
     };
   }
 
@@ -816,7 +855,7 @@ export async function applyProposal(
       content:
         `Aplicado: ${appliedTitles || "nada"}.` +
         (rejectedTitles ? ` Rechazado por las reglas: ${rejectedTitles}.` : "") +
-        " El motor de pesos sigue igual: las RM y la regla de regresión no se han tocado.",
+        " Tus RM no se han tocado.",
     });
   }
 
@@ -837,7 +876,7 @@ export async function discardProposal(
     .eq("id", proposalId)
     .eq("user_id", athlete.userId)
     .eq("status", "pending");
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: "No se ha podido descartar. Inténtalo otra vez." };
   revalidatePath("/editor");
   return { ok: true };
 }
@@ -933,7 +972,7 @@ export async function rebuildProgram(input: {
         "Cuéntame algo más: objetivo, fecha, días disponibles y material. Con dos palabras no sale un plan.",
     };
   if (!hasGeminiKey())
-    return { ok: false, needsApiKey: true, error: new MissingApiKeyError().message };
+    return { ok: false, needsApiKey: true, error: NO_KEY };
 
   const supabase = await createClient();
   // Snap to Monday: day_index 0 is hard-wired to it across the app.

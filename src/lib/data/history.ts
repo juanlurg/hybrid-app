@@ -36,7 +36,8 @@ export async function loadExerciseHistory(
   userId: string,
   planRows: ProgramExerciseRow[],
   exerciseIds: string[],
-  excludeSessionId?: string,
+  /** The session on screen: only what came before it is "last time". */
+  before?: { id: string; date: string },
 ): Promise<ExerciseHistory> {
   const namesFor = new Map<string, Set<string>>();
   for (const id of exerciseIds) {
@@ -45,7 +46,10 @@ export async function loadExerciseHistory(
     const names = new Set([row.name]);
     if (row.exercise_id) {
       for (const e of planRows) {
-        if (e.exercise_id === row.exercise_id) names.add(e.name);
+        // Heavy as a basic and light as an accessory are two histories.
+        if (e.exercise_id === row.exercise_id && e.is_primary === row.is_primary) {
+          names.add(e.name);
+        }
       }
     }
     namesFor.set(id, names);
@@ -60,7 +64,7 @@ export async function loadExerciseHistory(
     .in("exercise_name", allNames)
     .order("logged_at", { ascending: false })
     .limit(800);
-  if (excludeSessionId) query = query.neq("session_id", excludeSessionId);
+  if (before) query = query.neq("session_id", before.id);
   const { data: logs } = await query;
   if (!logs?.length) return {};
 
@@ -89,6 +93,7 @@ export async function loadExerciseHistory(
       else bySession.set(l.session_id, [l]);
     }
     const past = [...bySession.entries()]
+      .filter(([sessionId]) => !before || dateOf.get(sessionId)! <= before.date)
       .map(([sessionId, rows]) => ({
         date: dateOf.get(sessionId)!,
         sets: rows

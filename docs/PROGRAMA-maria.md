@@ -14,8 +14,8 @@
 
 1. Alta en `/registro` y en el onboarding elegir **«Primer 10K — Base y fondo»**, con tu lunes de inicio y tu peso.
 2. **LTHR en blanco.** No lo sabes todavía y el test cae en la semana 16. Hasta entonces se corre por sensación: Z2 es el ritmo al que puedes mantener una conversación. Ojo con esto — mientras no haya test, la app pinta las pulsaciones de cada bloque sobre un 168 supuesto: es un número de relleno, ignóralo.
-3. **Ajustes → redondeo 1,25 kg.** Con el redondeo de 2,5 que viene por defecto, el 75 % y el 80 % de la onda caen en el mismo peso sobre una sentadilla de 35 kg y la progresión desaparece.
-4. Las RM de arranque (sentadilla 35 kg, RDL 40 kg) son provisionales, están puestas por lo bajo a propósito. En cuanto tengas dos o tres sesiones registradas, corrígelas desde `/programa` con la calculadora de RM.
+3. **Tú → Cómo se calculan los pesos → redondeo 1,25 kg.** Con el redondeo de 2,5 que viene por defecto, el 75 % y el 80 % de la onda caen en el mismo peso sobre una sentadilla de 35 kg y la progresión desaparece.
+4. Las RM de arranque (sentadilla 35 kg, RDL 40 kg) son provisionales, están puestas por lo bajo a propósito. En cuanto tengas dos o tres sesiones registradas, corrígelas desde `/tu` con la calculadora de RM.
 
 ---
 
@@ -180,7 +180,7 @@ Dos cambios que están puestos a propósito y no son un descuido: el **copenhage
 | Qué | Cuándo | Cómo |
 |---|---|---|
 | **LTHR (umbral)** | F1 sem 8 (semana 16 del plan) | Test de 30′: media de FC de los últimos 20′ a esfuerzo máximo sostenible. Antes de eso se corre por sensación, y el pulso que pinta la app no significa nada |
-| **RM de sentadilla y RDL** | Semanas 2-3, y luego al final de F1 | 5 repeticiones a 2 de RIR → calculadora de Epley en `/programa`. Las de arranque están puestas por lo bajo: corregirlas es parte del plan |
+| **RM de sentadilla y RDL** | Semanas 2-3, y luego al final de F1 | 5 repeticiones a 2 de RIR → calculadora de RM en `/tu`. Las de arranque están puestas por lo bajo: corregirlas es parte del plan |
 | **Desacople Pa:HR** | Cada larga ≥ 60′, a partir de F1 sem 8 | Deriva de FC por debajo del 5 % a ritmo constante = tu fondo está mejorando. Esta es la métrica de progreso, no el ritmo de un día suelto |
 | **La larga más larga** | Fin de cada fase | 45′ → 65′ → 10 km. Es la señal más honesta de que el fondo sube |
 | **5k de ensayo** | F2 sem 2 | Referencia de ritmo para el 10k, y sobre todo ensayo de logística: desayuno, calzado, salida |

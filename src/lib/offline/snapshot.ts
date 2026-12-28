@@ -7,7 +7,7 @@
  */
 
 import type { EngineConfig } from "@/lib/engine";
-import type { AthleteContext } from "@/lib/domain/plan";
+import type { AthleteContext, TrainedOn } from "@/lib/domain/plan";
 
 export const SNAPSHOT_SCHEMA_VERSION = 4;
 export const SNAPSHOT_KEY = "athlete";
@@ -20,6 +20,8 @@ export interface AthleteSnapshot {
   ctx: AthleteContext;
   config: EngineConfig;
   seasonWeeks: number;
+  /** This week as lived. Absent in snapshots written before it existed. */
+  lived?: TrainedOn[];
 }
 
 /**
@@ -40,16 +42,22 @@ export function buildSnapshot(input: {
   ctx: AthleteContext;
   config: EngineConfig;
   seasonWeeks: number;
+  lived: TrainedOn[];
   savedAt: string;
 }): AthleteSnapshot {
   return {
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
-    revision: snapshotRevision({ ctx: input.ctx, config: input.config }),
+    revision: snapshotRevision({
+      ctx: input.ctx,
+      config: input.config,
+      lived: input.lived,
+    }),
     savedAt: input.savedAt,
     userId: input.userId,
     ctx: input.ctx,
     config: input.config,
     seasonWeeks: input.seasonWeeks,
+    lived: input.lived,
   };
 }
 

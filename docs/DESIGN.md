@@ -1,151 +1,132 @@
 # Bloques — design spec
 
-**The notebook.** Warm paper, clay for strength, slate for running, and one
-dark panel per screen for the thing that matters right now — the basic's
-weight on Hoy, the rest clock in the runner, adherence on Progreso.
-Everything else is a light card floating on a soft warm shadow. The engine's
-reasoning folds behind a single line. Light is the designed theme; dark is a
-warm mirror of it: the palette flips, and the panel inverts — paper is the one
-light thing on a dark screen.
+**Colour is the kind of day.** A screen stands on one field: saffron for
+strength, blue for running, pink for mobility, green for rest, paper for
+whatever is not a day. The field says what today is before a word is read, so
+nothing else is boxed, tinted or shadowed. In dark the ground is near-black and
+the kind of day survives only in figures, tabs and buttons.
+
+**One thing at a time.** A screen answers one question, its answer is the
+largest thing on it, and it has one main action. What is behind an answer —
+why that weight, how it went last time, what else can be done with the day —
+opens in a sheet from the thing itself, never from a menu of links.
 
 **Plain words by default, the mechanism on demand.** A screen says what the
-athlete does and what changed — "80 % de tu RM", "peso congelado", "sin
-hacer" — and links to `/motor` for the why. Training vocabulary the athlete
-already uses (RM, RIR, Z2, LTHR) stays; the engine's own words (ola, bump,
-en espera, phase keys like F2) stay out of Hoy, Semana and the day screens.
-One week number per screen: the week of the phase.
+athlete does and what changed — "peso congelado", "sin hacer". Training
+vocabulary the athlete already uses (RM, RIR, Z2, re-test) stays; the engine's
+own words (motor, ola, bump, phase keys like F2) never reach a screen. One week
+number per screen: the week of the phase.
 
 ## Themes
 
-Light lives on `:root`, dark on `[data-theme="dark"]`. `THEME_SCRIPT` (from
-`src/lib/theme.ts`, inlined at the top of the body) resolves the athlete's
-preference against `prefers-color-scheme` and stamps `data-theme` before the
-first paint, so the CSS only ever knows two themes. `ThemeToggle` in Ajustes
+Light lives on the `k-*` classes, dark on `[data-theme="dark"]` over them.
+`THEME_SCRIPT` (from `src/lib/theme.ts`, inlined at the top of the body)
+resolves the athlete's preference against `prefers-color-scheme` and stamps
+`data-theme` before the first paint, so the CSS only ever knows two themes.
+`THEME_COLOR` there is the band's ink and must match `k-ink`. `ThemeToggle`
 writes the override to `localStorage`; "sistema" removes the key.
 
-## Palette (Tailwind tokens, defined in `src/app/globals.css`)
+## Fields (defined in `src/app/globals.css`)
 
-Every token is a CSS custom property, so inline styles follow the theme too —
-use `var(--…)`, never a literal. `@theme inline` is what keeps the utilities
-pointing at the variable instead of copying its value at build time.
+`Screen kind` puts `k-strength`, `k-run`, `k-mobility`, `k-rest` or `k-paper` on
+the page; the shell reads it and dresses the tab bar the same. Inside, nothing
+names a colour: every token means whatever the nearest field says.
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `bg` | `#f2e9e3` | `#1c1917` | the paper |
-| `surface` | `#fdfaf7` | `#27221f` | cards, sheets, the tab bar |
-| `soft` | `#f2e9e3` | `#322c28` | wells inside cards: inputs, number badges, chips |
-| `quiet` | `#e7dad1` | `#3a332f` | inert fills: rest days, tracks, sets still to do |
-| `panel` / `on-panel` | `#3d3e40` / white | `#f2e9e3` / `#1f1d1b` | the one featured panel per screen — dark on paper, paper on dark |
-| `edge` / `line` / `hairline` | `#e7dad1` / `#efe6df` / `#d9c8bc` | | dividers and dashed outlines — cards have no border |
-| `ink` / `body` / `mid` / `faint` | `#1f1d1b` / `#4a423c` / `#685d55` / `#75685f` | | title, prose, secondary, tertiary |
-| `ghost` | `#b9a597` | `#6e625a` | decoration only, never information |
-| `strength` / `on-strength` | `#ba5830` / white | same | the clay **fill**: actions, today, done sets |
-| `clay` | `#a94b26` | `#e8936b` | clay as **ink**: eyebrows, active labels, records |
-| `clay-soft` / `clay-edge` / `clay-dim` | `#fbefe8` / `#efc3ae` / `#92411f` | | today's row, partial cells, frozen-weight ink |
-| `run` / `run-soft` / `run-mist` | `#3f6e86` / `#e3ecf0` / `#a9c3cf` | | **carrera** — slate; Z2 / tiles / Z1 |
-| `ok` / `ok-soft` | `#48734c` / `#e7efe4` | | done |
-| `warn` / `warn-soft` / `warn-dot` | `#92411f` / `#fdf0dc` / `#e88c22` | | partial, engine hold |
-| `fail` / `fail-soft` | `#b23a2b` / `#f8e3df` | | skipped, below range, RM cut |
-| `panel-soft` / `panel-well` / `panel-line` | white 70 % / 8 % / 10 % | `#4a423c` / `#e7dad1` / ink 8 % | secondary text, chips and dividers **on** the panel |
-| `clay-panel` / `warn-panel` / `fail-panel` / `ok-panel` | `#e39b78` / `#f8c07a` / `#f0a08f` / `#8dbf8f` | `#a94b26` / `#92411f` / `#b23a2b` / `#48734c` | eyebrows and figures **on** the panel |
+| Token | Use |
+|---|---|
+| `bg-field` / `text-on` / `text-mut` | the ground, its ink, the second ink |
+| `text-fig` | figures and titles that carry the kind of day — ink in light, the hue in dark |
+| `bg-well` | a control or an inert fill |
+| `bg-cta` / `text-on-cta` | the main action, and a chosen chip |
+| `border-line` / `divide-line` | the hairline between rows |
+| `text-alert` | a problem or something that cannot be undone |
+| `bg-tab` / `text-on-tab` | a day drawn small: tabs, the pill of the warm-up |
 
-Text and its fill hold 4.5:1 in both themes — check a token change against
-every fill it sits on (`mid` on `quiet` is the tightest).
-
-Accents by session group live in `src/components/day-accents.ts` — always use
-`accentFor(group)`; the glyph for a kind of day is `DayIcon`.
+`k-inverse` turns a stretch of the field inside out with the same tokens (the
+runner's action panel, the rest clock); it goes on a child, never beside a
+`k-<kind>`. `k-ink` is the band on top of every screen; `k-sheet` the paper of
+a sheet. On paper, a kind of day is a mark in its hue: `accentFor(group)`, or
+`bg-strength` / `bg-run` / `bg-mobility` / `bg-rest`. State is shape, not
+colour: done is solid with a check, partial is half, missed or skipped is an
+outline. Text holds 4.5:1 on every field in both themes.
 
 ## Type
 
-Plus Jakarta Sans, 400–800, everywhere (`font-sans` and `font-display` are the
-same face). Weight carries hierarchy; uppercase is for eyebrows only.
+Gabarito, 400–900. Weight and size carry the hierarchy; no eyebrows, no
+uppercase, no tracking. Sizes are tokens, and nothing is under 13px.
 
-| Role | Class |
-|---|---|
-| Eyebrow | `text-[11px] font-bold tracking-[0.13em] uppercase text-clay` |
-| Screen title | `text-[32px]–[34px] leading-[1.1] font-extrabold tracking-[-0.02em]` |
-| Section label | `text-[17px] font-extrabold tracking-[-0.01em]` + 13px `mid` note on the right |
-| Hero number | `num text-[88px]–[96px] leading-[0.9] font-extrabold tracking-[-0.04em]` |
-| KPI number | `num text-[26px] leading-none font-extrabold` |
-| Row title | `text-[15px] leading-[1.25] font-bold` |
-| Row subtitle | `text-[12.5px] leading-[1.35] font-medium text-mid` |
-| Action | `h-14 rounded-xl text-[16px] font-bold`, sentence case, with an icon |
+| Class | Size | Role |
+|---|---|---|
+| `text-title` | 60 | the name of a day (`Title`) |
+| `text-figure` | 46 | a basic's weight in a list |
+| `text-head` | 34 | a section (`Section`) |
+| `text-lead` | 26 | a basic's name, a screen's name in its band |
+| `text-name` | 19 | a row |
+| `text-note` | 16 | the line under it, prose |
+| `text-small` | 14 | captions, axis labels |
 
-Put `num` on anything numeric — tabular figures. Nothing smaller than 11px.
+A screen whose answer is one number — the weight in the runner, the minutes of a
+run, a dose of mobility — sizes it to its box with `fitFontSize` (`GiantFigure`).
+Put `num` on anything numeric.
 
 ## Layout idioms
 
-- **Radii**: `sm` 10, `md` 12, `lg` 14, `xl` 18, `2xl` 20, `3xl` 24. Cards
-  `rounded-2xl`, hero cards and panels `rounded-3xl`, chips and nav pills
-  `rounded-full`.
-- **Shadows** (tokens, warm in light): `shadow-card` for cards, `shadow-raised`
-  for small floating buttons and tiles, `shadow-panel` for the dark panel,
-  `shadow-cta` / `shadow-cta-run` under the primary action, `shadow-float` for
-  the tab bar and sheets.
-- **Card**: `rounded-3xl bg-surface shadow-card`, no border. `Card` in the kit.
-- **Panel**: `bg-panel text-on-panel shadow-panel rounded-3xl`, a `clay-panel`
-  eyebrow, the hero number in `on-panel`, `panel-well` chips, a `panel-line` divider and
-  one line of engine reasoning. `Callout` is the text-only variant.
-- **Note**: a card with a tinted 36px icon tile, a bold line and one sentence —
-  frozen weight, deload, missed session. `Note` in the kit.
-- **Row stacks**: `RowStack` is one card with `p-1.5`; each `Row` inside is a
-  padded `rounded-lg` hit area. Lists of days and exercises lead with a 36px
-  icon tile or a numbered badge.
-- **Steppers**: one `bg-soft` pill, − / + icons either side of the figure.
-- **Segmented**: a `quiet` track with a white thumb, for switching views of one
-  screen; `Chip` picks a value. Both in the kit.
-- **Touch**: anything tapped is at least 40px, 44px where it repeats (RPE,
-  toggles — the hit area may outgrow the drawing). Press dims to 60 %.
-- **Action**: pinned at the bottom, `px-4`, 56px (64px in the runner), clay with
-  `shadow-cta`; a white secondary ("Hoy no entreno", "Otras", "Saltar") sits
-  beside it. In the runner − / + flank it: one tap of "Hecho" never logs the
-  top of a range by itself — it starts from the same set the last time,
-  capped under the top, or from the bottom of the range. The rest clock sits
-  right under the sets: a banner or the RIR question never pushes it off.
-- **Tab bar**: floating, `inset-x-4 bottom-4`, 68px, icon in a 46×30 pill that
-  fills clay when active. Hidden in the runner. Scrollers run under it with
-  `under-tabs`; the strip below it is paper, so nothing shows through. The
-  desktop column stops at `max-w-3xl`.
-- **Sheet**: the runner's "Otras" and session list rise from the bottom over a
-  scrim; tapping the scrim or Escape closes them.
+- **Page**: `Screen`, then `DayBand` (a day) or `TopBar` (anything else), then
+  `column` — 22px gutters, 600px at most, centred in its field on a desktop.
+  The document scrolls; the band, the action and the tab bar stay. A screen
+  without an `ActionBar` ends in `above-nav`.
+- **Band**: ink, on every screen, so the status bar always matches. Over a day
+  it holds the week and its seven tabs; a tab says what the day holds (`A`,
+  `55′`) and how it stands. Days change by tapping them, never by swiping.
+- **Rows**: `List` + `Row`, hairlines and no boxes. A row that opens something
+  has a chevron and is the target whole; a row with a control has no chevron.
+  An exercise of the day has none either: its weight needs the width.
+- **Action**: `ActionBar` with one `Cta`, 64px, and at most one `quiet` beside
+  it. Everything else is a `Row` or `linkClass()`.
+- **Sheet**: a native dialog (`Sheet`, `SheetButton` from a server page) for
+  what is behind a thing. `Toast` says what just happened and carries its undo;
+  a confirmation is only for what cannot be undone.
+- **Note**: at most one per screen, ruled above and below.
+- **Radii**: `sm` 10, `md` 14 (tabs, chips, keys), `lg` 16 (inputs), `xl` 22
+  (the action), `2xl` 30 (panels, sheets). No shadows, no gradients.
+- **Touch**: 44px at least, 48px where it repeats mid-set.
 - **Language**: Spanish, sentence case, decimal comma (`formatWeight`).
 
 ## Copy voice
 
 Direct, second person, no exclamation marks, no emoji. State the mechanism, not
 the encouragement: *"Se repite 127,5 kg en la próxima sesión. Otro fallo y la RM
-baja un 5 %."* — never *"¡Buen trabajo!"*.
+baja un 5 %."* — never *"¡Buen trabajo!"*. A line that restates its label, or
+explains the app instead of the training, goes.
 
 ## Screen inventory
 
-Four tabs, one question each — **Hoy** (what now) · **Semana** (what's
-coming) · **Progreso** (how am I doing) · **Plan** (how it's built). Every
-other screen belongs to one of them and keeps that tab lit (`PRIMARY.owns`
-in `app-shell.tsx`); pushed screens carry a `TopBar` back arrow. The desktop
-rail adds Plan's own screens under it. A day looks the same wherever it is
-opened: `StrengthDay` renders Hoy's session and `/fuerza/[fecha]` alike.
+Three destinations — **Hoy** (what I do now) · **Temporada** (how it goes and
+what is coming) · **Tú** (my numbers, my gym, my data). Every other screen
+belongs to one of them and keeps that tab lit (`PRIMARY.owns` in
+`app-shell.tsx`). A day looks the same wherever it is opened: "/" is
+`DayScreen` for today and `/dia/[fecha]` for any other.
 
 | Route | Tab | Screen |
 |---|---|---|
-| `/` | Hoy | Today's session, week strip, what to recover, big weight, start bar |
-| `/movilidad` | Hoy | Guided / list mobility block; holds run on a clock, side by side |
-| `/sesion/[id]` | — | Live runner — set pills, weight stepper, the last time, − / + on the reps "Hecho" logs, RIR asked once per exercise, rest timer, regression banner, technique GIF |
-| `/sesion/[id]/resumen` | — | Summary — KPIs, which weights changed and, on a re-test week, the RM that comes out |
-| `/semana` | Semana | The 7 days + season phase bar |
-| `/fuerza/[fecha]` | Semana | A strength day by date; train or skip it within its week |
-| `/carrera/[fecha]` | Semana | Run blocks, zone ruler, watch data, mark done, skip |
-| `/extra/[fecha]` | Semana | A session outside the plan — what it was, minutes, pulse, RPE, note; edit or delete |
-| `/progreso` | Progreso | Adherence, records, the log, running trend (Pa:HR, km) |
-| `/programa` | Plan | Phases and what each is for, links, RMs, calculadora — where a re-test is taken any other week |
-| `/editor` | Plan | Semana tipo — weekly template editor + AI refinement |
-| `/motor` | Plan | Where each weight comes from, season projection, regression rule, engine timeline |
-| `/ajustes` | Plan | Every knob, grouped; the engine's folded |
-| `/generar` | Plan | AI program builder — brief in, preview, explicit activation |
+| `/`, `/dia/[fecha]` | Hoy | The day on its field. Strength: warm-up, basics large, the rest a line each, supersets tied by a bar. Run: minutes, the effort drawn, its blocks. "Cambiar" skips it, adds something else or opens the plan |
+| `/semana` | Hoy | The week unfolded out of the band: seven bands, ‹ › between weeks, "Cambiar la semana" |
+| `/movilidad` | Hoy | The mobility block, guided or as a list; `?activacion=1` is the 5′ before the bar |
+| `/extra/[fecha]` | Hoy | A session outside the plan — what it was, minutes, pulse, RPE, note; edit or delete |
+| `/sesion/[id]` | — | The runner. Set: the weight giant, its plates, − / + on the reps "Hecho" logs, and always what comes next ("Luego", or "Seguido" without rest) and the exercise after ("Después"). Rest: the clock, the RIR question, the next set. Never both. Under 700px of height the next exercise keeps its name and drops its detail. Left with nothing logged, the day goes back to planned; `?corregir=1` opens a closed session on its list; one whose plan is gone can only be closed |
+| `/sesion/[id]/resumen` | — | What was lifted, what changes next time and, on a re-test week, the RM that comes out |
+| `/temporada` | Temporada | Weeks to the race, the season drawn, the phases, strength, running, the last sessions, the next season |
+| `/temporada/sesiones` | Temporada | The whole log |
+| `/editor?fase=` | Temporada | The week of a phase: the arrows of two days swap them, a strength day opens its exercises (`&sesion=`), the coach's proposals. `&desde=temporada` sends back there |
+| `/generar` | Temporada | AI program builder — brief in, preview (`?plan=`), explicit activation |
+| `/tu` | Tú | RMs, then the menu below |
+| `/tu/copia`, `/gimnasio`, `/pantalla`, `/carrera`, `/pesos`, `/cuenta` | Tú | One short screen each: the backup, equipment, session and theme, pulse and watch, how weights are worked out and every change to them, the account |
 
-`/historial` redirects to `/progreso`, and `/progreso?lift=` to `/motor`.
-`scripts/walkthrough.ts` holds each screen to a density budget — controls and
-words in the first viewport. A change that adds to a screen takes something
-away or raises its budget in the same diff.
+Older addresses (`/progreso`, `/programa`, `/motor`, `/ajustes`, `/fuerza`,
+`/carrera`) redirect from `next.config.ts`. `scripts/walkthrough.ts` holds each
+screen to a density budget — controls and words in the first viewport. A change
+that adds to a screen takes something away or raises its budget in the same
+diff.
 
 Technique GIFs (`gifFor(slug)` in `catalog.ts`, files in `public/ejercicios/`)
 come from hasaneyldrm/exercises-dataset; the media is © Gym visual, kept at
@@ -205,11 +186,11 @@ travels as a `run_detail` op; `get_sessions` is what shows it.
 4. **Every engine action is undoable and logged** in `engine_events`.
 5. **The calendar rules.** The plan lives on dates; a missed day is lost
    once its week ends — inside the current week any day can be trained
-   early or late from `/fuerza/[fecha]`, and the session fulfils its plan
+   early or late from `/dia/[fecha]`, and the session fulfils its plan
    day (`scheduled_on`; the real timing lives in `started_at`/`completed_at`).
    Training before the season starts files under the real date and marks
    no plan day. Moving the season is a bulk shift (`shift_program`,
-   Ajustes → Zona de peligro): phases move together, logged sessions keep
+   Temporada → Mover el plan de fecha): phases move together, logged sessions keep
    their real dates, the race does not move. What sits outside that
    contract is never owed: a session outside the plan is a `sessions` row
    with no slot (`/extra/[fecha]`, type `cross` for aerobic work that is
@@ -229,9 +210,11 @@ travels as a `run_detail` op; `get_sessions` is what shows it.
 7. **One write path for the session.** The runner writes to the local
    queue (IndexedDB) and `/api/sync` replays the engine idempotently
    (`engine_events.dedup_key`). No per-set server actions — ever again.
+   Correcting a closed session rewrites its sets: a freeze or an RM that
+   came after it stands, and a set stays with the exercise it was lifted with.
 8. **The export is the backup.** Free tier, no snapshots: the JSON from
-   Ajustes → Datos is the only copy of the only irreplaceable thing.
+   Tú → Copia de seguridad is the only copy of the only irreplaceable thing.
    `scripts/restore.ts` replays it into a fresh project (catalogue ids
-   re-linked by slug); Ajustes shows the age of the last copy and warns
-   past 14 days; a daily `vercel.json` cron pings `/api/keepalive` so
+   re-linked by slug); that screen shows the age of the last copy, and Tú
+   carries a dot past 14 days; a daily `vercel.json` cron pings `/api/keepalive` so
    the free project never pauses for inactivity (holidays, layoffs).

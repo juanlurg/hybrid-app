@@ -71,7 +71,7 @@ peso = redondear( (RM × (1 − penalización) + incremento_de_ciclo) × ola[sem
 - **Redondeo** — to the smallest step the athlete can actually load. The plate
   breakdown reports a remainder when the kit cannot reach the number.
 
-`Progreso` shows the full derivation for the current week, term by term.
+`/tu/pesos` shows the full derivation for the current week, term by term.
 
 ## Data model
 

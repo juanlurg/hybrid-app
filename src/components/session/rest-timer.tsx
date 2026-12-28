@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-
 export interface RestState {
   left: number;
   total: number;
@@ -160,58 +159,6 @@ export function useRestTimer({
   }, [rest, sound, vibration]);
 
   return { rest, flash, start, stop, extend, resume };
-}
-
-export function RestBar({
-  rest,
-  onSkip,
-  onExtend,
-}: {
-  rest: RestState;
-  onSkip: () => void;
-  onExtend: () => void;
-}) {
-  const mins = Math.floor(rest.left / 60);
-  const secs = String(rest.left % 60).padStart(2, "0");
-  const pct = Math.max(0, Math.round((rest.left / rest.total) * 100));
-
-  const button =
-    "flex h-11 items-center rounded-full border border-panel-line bg-panel-well px-4 text-[14px] leading-none font-bold text-on-panel";
-
-  return (
-    <div className="rounded-3xl bg-panel px-4.5 pt-4.5 pb-4 text-on-panel shadow-panel">
-      <div className="flex items-baseline gap-2">
-        <span className="text-[11px] leading-none font-bold tracking-[0.13em] text-clay-panel uppercase">
-          Descanso
-        </span>
-        <span className="ml-auto truncate text-[12px] leading-none font-medium text-panel-soft">
-          {rest.label}
-        </span>
-      </div>
-      <div className="mt-2 flex items-center gap-2">
-        <span
-          className="num flex-1 text-[56px] leading-none font-extrabold tracking-[-0.03em]"
-          aria-live="off"
-        >
-          {mins}:{secs}
-        </span>
-        {/* Ending rest early is a between-sets staple: a real block
-            target, not an 11px underline under a fatigued thumb. */}
-        <button type="button" onClick={onSkip} className={button}>
-          Saltar
-        </button>
-        <button type="button" onClick={onExtend} className={button}>
-          +30 s
-        </button>
-      </div>
-      <div className="mt-3.5 h-1.5 overflow-hidden rounded-full bg-panel-well">
-        <div
-          className="h-full rounded-full bg-clay-line transition-[width] duration-1000 ease-linear"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
-  );
 }
 
 /** Keeps the screen on during a session, when the browser allows it. */

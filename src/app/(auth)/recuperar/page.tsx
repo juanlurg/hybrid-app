@@ -1,44 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
+import { Alert, SubmitBar } from "@/components/auth/form-bits";
+import { Field, linkClass } from "@/components/ui/kit";
 import { requestPasswordReset, type AuthState } from "@/lib/actions/auth";
-import { Alert, Field, SubmitBar } from "@/components/auth/form-bits";
 
 export default function RecoverPage() {
   const [state, action] = useActionState<AuthState, FormData>(
     requestPasswordReset,
     {},
   );
+  // React empties an uncontrolled form once its action returns.
+  const [email, setEmail] = useState("");
 
   return (
-    <div>
-      <h1 className="text-[34px] leading-[1.1] font-extrabold tracking-[-0.02em]">
-        Recuperar
-      </h1>
-      <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
-        Te mandamos un enlace para poner una contraseña nueva.
+    <>
+      <h2 className="text-head">Contraseña olvidada</h2>
+      <p className="mt-2 text-note text-mut">
+        Te mandamos un enlace al correo para volver a entrar.
       </p>
-
-      <form action={action} className="mt-7 flex flex-col gap-4">
+      <form action={action} className="mt-6 flex flex-col gap-5">
         <Field
           label="Correo"
           name="email"
           type="email"
           autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           required
         />
-        {state.error ? <Alert tone="error">{state.error}</Alert> : null}
-        {state.notice ? <Alert tone="notice">{state.notice}</Alert> : null}
+        <Alert {...state} />
         <SubmitBar pendingLabel="Enviando…">Enviar enlace</SubmitBar>
       </form>
-
-      <div className="mt-4">
-        <Link href="/entrar" className="inline-flex min-h-11 items-center text-[14px] font-bold text-clay">
-          Volver a entrar
-        </Link>
-      </div>
-    </div>
+      <Link href="/entrar" className={linkClass("mt-4")}>
+        Volver
+      </Link>
+    </>
   );
 }

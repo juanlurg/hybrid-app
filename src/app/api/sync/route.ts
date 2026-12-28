@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { loadAthlete } from "@/lib/data/athlete";
+import { liftMovedOn } from "@/lib/data/lifts-before";
 import { createClient, getUser } from "@/lib/supabase/server";
 import {
   formatWeight,
@@ -29,9 +30,9 @@ import type { SyncResponse, SyncSessionResult } from "@/lib/offline/queue";
 
 export const dynamic = "force-dynamic";
 
+/** All a miss or a clean session moves. The RM is the athlete's. */
 function persistLift(lift: LiftState) {
   return {
-    e1rm_kg: lift.e1rmKg,
     penalty: lift.penalty,
     fail_count: lift.failCount,
     hold: lift.hold,
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
       if (env.key) {
         const { data } = await supabase
           .from("sessions")
-          .select("id, status, started_at, phase_id, slot_id, week, scheduled_on")
+          .select("id, status, started_at, completed_at, phase_id, slot_id, week, scheduled_on")
           .eq("user_id", athlete.userId)
           .eq("scheduled_on", env.key.scheduledOn)
           .eq("slot_id", env.key.slotId)
@@ -128,7 +129,7 @@ export async function POST(request: Request) {
       if (!session) {
         const { data } = await supabase
           .from("sessions")
-          .select("id, status, started_at, phase_id, slot_id, week, scheduled_on")
+          .select("id, status, started_at, completed_at, phase_id, slot_id, week, scheduled_on")
           .eq("user_id", athlete.userId)
           .eq("id", env.localSessionId)
           .maybeSingle();
@@ -163,7 +164,7 @@ export async function POST(request: Request) {
             status: "in_progress",
             started_at: env.startedAt,
           })
-          .select("id, status, started_at, phase_id, slot_id, week, scheduled_on")
+          .select("id, status, started_at, completed_at, phase_id, slot_id, week, scheduled_on")
           .single();
         if (error) throw new Error(error.message);
         session = inserted;
@@ -208,29 +209,57 @@ export async function POST(request: Request) {
       // stale-event reverter cleans up any fail event whose source set
       // is gone — the engine needs no unlog concept of its own.
       if (env.unlogs.length) {
+        let gone = 0;
         for (const u of env.unlogs) {
-          const { error } = await supabase.from("set_logs").delete().match({
-            session_id: sessionId,
-            position: u.position,
-            set_index: u.setIndex,
-          });
+          const { error, count } = await supabase
+            .from("set_logs")
+            .delete({ count: "exact" })
+            .match({
+              session_id: sessionId,
+              position: u.position,
+              set_index: u.setIndex,
+            });
           if (error) throw new Error(error.message);
+          gone += count ?? 0;
+        }
+        // The one way a session that was whole stops being so.
+        if (gone > 0 && session.status === "done") {
+          const { error } = await supabase
+            .from("sessions")
+            .update({ status: "partial" })
+            .eq("id", sessionId);
+          if (error) throw new Error(error.message);
+          session.status = "partial";
         }
       }
 
       /* ── upsert the sets, missed_range recomputed here ────── */
       if (env.sets.length) {
+        // A set belongs to the exercise it was lifted with: once its row in
+        // the plan is another exercise, a correction neither renames it nor
+        // measures it against the new range.
+        const { data: filed } = await supabase
+          .from("set_logs")
+          .select("program_exercise_id, exercise_name, lift_key, missed_range")
+          .eq("session_id", sessionId);
         const rows = env.sets.map((s) => {
-          const exercise = slotExercises.find(
-            (e) => e.id === s.programExerciseId,
-          );
+          const row = slotExercises.find((e) => e.id === s.programExerciseId);
+          const before = row
+            ? filed?.find(
+                (l) =>
+                  l.program_exercise_id === row.id &&
+                  l.exercise_name !== row.name,
+              )
+            : undefined;
+          const exercise = before ? undefined : row;
           const achieved = s.reps ?? s.seconds ?? 0;
           return {
             session_id: sessionId,
             user_id: athlete.userId,
             program_exercise_id: s.programExerciseId,
-            lift_key: exercise?.lift_key ?? s.liftKey,
-            exercise_name: exercise?.name ?? s.exerciseName,
+            lift_key: exercise?.lift_key ?? before?.lift_key ?? s.liftKey,
+            exercise_name:
+              exercise?.name ?? before?.exercise_name ?? s.exerciseName,
             position: s.position,
             set_index: s.setIndex,
             reps: s.reps,
@@ -292,6 +321,7 @@ export async function POST(request: Request) {
       for (const primaryRow of primaryRows) {
         const liftRow = ctx.lifts.find((l) => l.key === primaryRow.lift_key);
         if (!liftRow) continue;
+        if (await liftMovedOn(supabase, liftRow.id, session)) continue;
         const { data: priorEvents } = await supabase
           .from("engine_events")
           .select("dedup_key, created_at, reverted_at, kind, payload")
@@ -314,15 +344,18 @@ export async function POST(request: Request) {
         const legacy = failEvents.some((e) => !e.dedup_key);
 
         if (!legacy) {
-          const pre = preSessionLiftState(
-            liftStateFrom(liftRow),
-            [...failEvents, ...cleanEvents].map((e) => ({
-              createdAt: e.created_at,
-              previous: parsePreviousLiftState(
-                (e.payload as { previous?: unknown } | null)?.previous,
-              ),
-            })),
-          );
+          const pre = {
+            ...preSessionLiftState(
+              liftStateFrom(liftRow),
+              [...failEvents, ...cleanEvents].map((e) => ({
+                createdAt: e.created_at,
+                previous: parsePreviousLiftState(
+                  (e.payload as { previous?: unknown } | null)?.previous,
+                ),
+              })),
+            ),
+            e1rmKg: Number(liftRow.e1rm_kg),
+          };
 
           // Failures the ATHLETE undid stay undone. A stale revert (the
           // system healing after an unlog/correction) is not an undo: if
@@ -469,9 +502,14 @@ export async function POST(request: Request) {
           }
 
           const touched =
-            replay.events.some((e) => !e.undone) ||
-            env.undoneFailures.some(
-              (u) => u.position === primaryRow.position,
+            replay.events.some(
+              (e) =>
+                !e.undone ||
+                env.undoneFailures.some(
+                  (u) =>
+                    u.position === e.sourceSet.position &&
+                    u.setIndex === e.sourceSet.setIndex,
+                ),
             ) ||
             staleReverted > 0 ||
             cleanStaleReverted > 0 ||
@@ -532,7 +570,11 @@ export async function POST(request: Request) {
           0,
         );
         const doneSets = (dbLogs ?? []).length;
-        status = plannedSets > 0 && doneSets < plannedSets ? "partial" : "done";
+        // A session that was whole stays so when the plan grows after it.
+        status =
+          session.status !== "done" && plannedSets > 0 && doneSets < plannedSets
+            ? "partial"
+            : "done";
 
         const startedMs = session.started_at ?? env.startedAt;
         const duration =
@@ -549,7 +591,9 @@ export async function POST(request: Request) {
 
         const { data: fullLogs } = await supabase
           .from("set_logs")
-          .select("program_exercise_id, set_index, reps, seconds, rir, weight_kg")
+          .select(
+            "program_exercise_id, exercise_name, set_index, reps, seconds, rir, weight_kg",
+          )
           .eq("session_id", sessionId);
 
         const { error } = await supabase
@@ -570,7 +614,8 @@ export async function POST(request: Request) {
                 reps: l.reps,
               })),
             ),
-            ...(env.finish.notes ? { notes: env.finish.notes } : {}),
+            // Null is a note left alone; empty, one that was erased.
+            ...(env.finish.notes != null ? { notes: env.finish.notes } : {}),
           })
           .eq("id", sessionId);
         if (error) throw new Error(error.message);
@@ -626,6 +671,9 @@ export async function POST(request: Request) {
             const rows = (fullLogs ?? [])
               .filter((l) => l.program_exercise_id === e.id)
               .sort((a, b) => a.set_index - b.set_index);
+            // Lifted with the exercise this row was before a swap: it says
+            // nothing about the load of the one that took its place.
+            if (rows.some((l) => l.exercise_name !== e.name)) continue;
             const outcome = doubleProgression(
               {
                 equipment: e.equipment,
