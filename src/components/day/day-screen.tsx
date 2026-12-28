@@ -43,7 +43,9 @@ export async function DayScreen({ date }: { date: IsoDate }) {
   return (
     <Screen kind={group}>
       {outOfSeason ? (
-        <TopBar title="Hoy" />
+        <TopBar
+          title={date < item.day.date ? "Antes de empezar" : "Plan terminado"}
+        />
       ) : (
         <DayBand view={view} selected={item.day.date} today={athlete.today} />
       )}

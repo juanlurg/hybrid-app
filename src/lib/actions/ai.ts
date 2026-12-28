@@ -44,15 +44,17 @@ type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
 
 /* ── one repair retry ────────────────────────────────────────── */
 
+const NO_KEY = "El entrenador no está disponible: falta su clave de IA en el servidor.";
+
 /** Short Spanish copy for an API-level failure — never the raw SDK text. */
 function geminiErrorCopy(error: GeminiCallError): string {
   if (error.status === 429) {
-    return "Gemini está al límite de peticiones. Espera un minuto y vuelve a intentarlo.";
+    return "El entrenador está al límite de peticiones. Espera un minuto y vuelve a intentarlo.";
   }
   if (error.status != null && error.status >= 500) {
-    return "Gemini no responde ahora mismo. Inténtalo en un rato.";
+    return "El entrenador no responde ahora mismo. Inténtalo en un rato.";
   }
-  return "No hay respuesta de Gemini. Revisa la conexión e inténtalo de nuevo.";
+  return "El entrenador no responde. Revisa la conexión e inténtalo de nuevo.";
 }
 
 /**
@@ -106,7 +108,7 @@ async function generateWithRepair<S extends z.ZodTypeAny>(
     if (parsed.success) return { data: parsed.data, usage };
     return {
       error:
-        "La propuesta de la IA no encaja con el formato ni tras reintentarlo. Prueba a reformular la pregunta.",
+        "No se ha entendido la respuesta del entrenador. Prueba a pedirlo de otra forma.",
     };
   } catch (cause) {
     if (cause instanceof MissingApiKeyError) throw cause;
@@ -279,7 +281,7 @@ export async function proposeChanges(
     return {
       ok: false,
       needsApiKey: true,
-      error: new MissingApiKeyError().message,
+      error: NO_KEY,
     };
   }
 
@@ -411,7 +413,7 @@ export async function proposeChanges(
     .select("id, status")
     .single();
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: "No se ha podido guardar la propuesta. Inténtalo otra vez." };
 
   revalidatePath("/editor");
   return {
@@ -473,7 +475,7 @@ export async function applyProposal(
   );
 
   if (accepted.length === 0)
-    return { ok: false, error: "No has seleccionado ningún cambio aplicable." };
+    return { ok: false, error: "Ninguno de los cambios marcados se puede aplicar ya." };
 
   const snapshot = snapshotOf(athlete, phaseId);
 
@@ -619,10 +621,10 @@ export async function applyProposal(
       case "set_wave": {
         if (waveTarget === "fixed") {
           error = {
-            message: "esta fase va a porcentaje fijo: no hay ola que editar",
+            message: "esta fase va siempre al mismo porcentaje",
           };
         } else if (op.waveIndex! >= wave.length) {
-          error = { message: "paso de la ola fuera de rango" };
+          error = { message: "esa semana no está en el ciclo" };
         } else {
           wave[op.waveIndex!] = op.waveValue!;
           waveTouched = true;
@@ -708,14 +710,14 @@ export async function applyProposal(
             .from("programs")
             .update({ wave })
             .eq("id", athlete.ctx.program.id);
-    if (error) failures.push(`Ola: ${error.message}`);
+    if (error) failures.push(`Porcentajes: ${error.message}`);
   }
 
   if (failures.length > 0) {
     await restoreSnapshot(supabase, athlete, snapshot);
     return {
       ok: false,
-      error: `No se ha aplicado nada — algo falló a mitad y el plan ha vuelto a como estaba. (${failures[0]})`,
+      error: `No se ha aplicado nada: algo ha fallado a mitad y el plan sigue como estaba. (${failures[0]})`,
     };
   }
 
@@ -725,7 +727,7 @@ export async function applyProposal(
   // every unrelated change forever.
   const slotsForRules = athlete.ctx.slots
     .filter((s) => s.phase_id === phaseId)
-    .map((s) => ({ id: s.id, label: s.label, sessionType: s.session_type }));
+    .map((s) => ({ id: s.id, label: s.title, sessionType: s.session_type }));
   const preWarnings = planWarnings({
     slots: slotsForRules,
     exercises: snapshot.exercises.map((e) => ({
@@ -771,7 +773,7 @@ export async function applyProposal(
     await restoreSnapshot(supabase, athlete, snapshot);
     return {
       ok: false,
-      error: `El lote dejaría el plan en un estado inválido y se ha deshecho entero: ${blocking.join(" · ")}.`,
+      error: `No se ha aplicado nada. Con esos cambios la semana quedaría mal: ${blocking.join(", ")}.`,
     };
   }
 
@@ -816,7 +818,7 @@ export async function applyProposal(
       content:
         `Aplicado: ${appliedTitles || "nada"}.` +
         (rejectedTitles ? ` Rechazado por las reglas: ${rejectedTitles}.` : "") +
-        " El motor de pesos sigue igual: las RM y la regla de regresión no se han tocado.",
+        " Tus RM no se han tocado.",
     });
   }
 
@@ -837,7 +839,7 @@ export async function discardProposal(
     .eq("id", proposalId)
     .eq("user_id", athlete.userId)
     .eq("status", "pending");
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: "No se ha podido descartar. Inténtalo otra vez." };
   revalidatePath("/editor");
   return { ok: true };
 }
@@ -933,7 +935,7 @@ export async function rebuildProgram(input: {
         "Cuéntame algo más: objetivo, fecha, días disponibles y material. Con dos palabras no sale un plan.",
     };
   if (!hasGeminiKey())
-    return { ok: false, needsApiKey: true, error: new MissingApiKeyError().message };
+    return { ok: false, needsApiKey: true, error: NO_KEY };
 
   const supabase = await createClient();
   // Snap to Monday: day_index 0 is hard-wired to it across the app.

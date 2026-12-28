@@ -16,18 +16,11 @@ export default async function OnboardingPage() {
   if (athlete) redirect("/");
 
   const supabase = await createClient();
-  const [{ data: templates }, { data: profile }] = await Promise.all([
-    supabase
-      .from("programs")
-      .select("id, slug, name, goal, summary, starts_on, ends_on")
-      .eq("is_template", true)
-      .order("name"),
-    supabase
-      .from("profiles")
-      .select("display_name")
-      .eq("id", user.id)
-      .maybeSingle(),
-  ]);
+  const { data: templates } = await supabase
+    .from("programs")
+    .select("slug, name, goal")
+    .eq("is_template", true)
+    .order("name");
 
   return (
     <OnboardingForm
@@ -35,9 +28,7 @@ export default async function OnboardingPage() {
         slug: t.slug ?? "",
         name: t.name,
         goal: t.goal,
-        summary: t.summary,
       }))}
-      defaultName={profile?.display_name ?? ""}
       defaultStart={startOfWeek(todayIso())}
     />
   );

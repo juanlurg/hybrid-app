@@ -11,35 +11,19 @@ import { formatDayShort } from "@/lib/domain/calendar";
 export function DayActions({ athlete, view, item, outOfSeason }: DayProps) {
   const { day, session, state, isToday } = item;
   if (!day.slot) return null;
-  const open = outOfSeason || view.days.some((d) => d.isToday);
+  const { today } = athlete;
+  const thisWeek = outOfSeason || view.days.some((d) => d.isToday);
+  const editHref = `/editor?fase=${view.phase.key}`;
   const target = {
     phaseId: day.phaseId,
     slotId: day.slot.id,
-    scheduledOn: outOfSeason ? athlete.today : day.date,
+    scheduledOn: outOfSeason ? today : day.date,
     week: day.week,
     dayIndex: day.dayIndex,
     sessionType: day.sessionType,
     title: day.title,
   };
-  const menu = (
-    <DayMenu
-      day={target}
-      state={state}
-      canSkip={open && !outOfSeason && !day.optional}
-      isToday={isToday}
-      extraOn={day.date <= athlete.today ? day.date : null}
-      editHref={`/editor?fase=${view.phase.key}`}
-    />
-  );
 
-  if (session && (state === "done" || state === "partial")) {
-    return (
-      <ActionBar>
-        {menu}
-        <CtaLink href={`/sesion/${session.id}/resumen`}>Ver lo que hiciste</CtaLink>
-      </ActionBar>
-    );
-  }
   if (session && state === "in_progress") {
     return (
       <ActionBar>
@@ -47,28 +31,53 @@ export function DayActions({ athlete, view, item, outOfSeason }: DayProps) {
       </ActionBar>
     );
   }
-  if (!open) {
+
+  const closed = session && (state === "done" || state === "partial") ? session : null;
+  const summary = closed ? (
+    <CtaLink href={`/sesion/${closed.id}/resumen`}>Ver lo que hiciste</CtaLink>
+  ) : null;
+
+  if (!thisWeek) {
     return (
       <ActionBar>
-        {menu}
-        {day.date > athlete.today ? (
-          <p className="flex flex-1 items-center justify-center text-center text-note font-semibold text-mut">
-            Se abre el {formatDayShort(view.days[0].day.date)}
-          </p>
-        ) : null}
+        {summary ??
+          (day.date > today ? (
+            <>
+              <CtaLink tone="quiet" href={editHref}>
+                Cambiar
+              </CtaLink>
+              <p className="flex flex-1 items-center justify-center text-center text-note font-semibold text-mut">
+                Se abre el {formatDayShort(view.days[0].day.date)}
+              </p>
+            </>
+          ) : (
+            <CtaLink tone="quiet" className="flex-1" href={`/extra/${day.date}`}>
+              Apuntar otra cosa
+            </CtaLink>
+          ))}
       </ActionBar>
     );
   }
+
   return (
     <ActionBar>
-      {menu}
-      <StartSessionButton day={target} existingSessionId={session?.id ?? null}>
-        {state === "skipped"
-          ? "Entrenar igualmente"
-          : isToday || outOfSeason
-            ? "Empezar"
-            : "Entrenar hoy"}
-      </StartSessionButton>
+      <DayMenu
+        day={target}
+        state={state}
+        canSkip={!outOfSeason && !day.optional}
+        isToday={isToday}
+        extraOn={outOfSeason ? today : day.date <= today ? day.date : null}
+        editHref={editHref}
+      />
+      {summary ?? (
+        <StartSessionButton day={target} existingSessionId={session?.id ?? null}>
+          {state === "skipped"
+            ? "Entrenar igualmente"
+            : isToday || outOfSeason
+              ? "Empezar"
+              : "Entrenar hoy"}
+        </StartSessionButton>
+      )}
     </ActionBar>
   );
 }

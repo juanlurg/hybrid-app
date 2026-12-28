@@ -3,56 +3,40 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
-import { Chip } from "@/components/ui/legacy-kit";
-import { cn } from "@/lib/cn";
-
-export interface LiftOption {
-  key: string;
-  name: string;
-}
+import { Chip } from "@/components/ui/kit";
 
 /**
- * The lift selector — a wrapping row of pills.
- *
- * Navigation is a real URL change (`/motor?lift=…`) so the server
- * recomputes the whole audit — the breakdown must never be a client guess.
+ * Which lift the page is about. A real URL change, so the server works the
+ * whole sum out again; it replaces, so back still leaves the page.
  */
 export function LiftPicker({
   lifts,
   active,
 }: {
-  lifts: LiftOption[];
+  lifts: Array<{ key: string; name: string }>;
   active: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   return (
-    // Wraps rather than scrolls: a hidden scrollbar gives no hint that there
-    // are more lifts past the edge.
-    <div className="flex flex-none flex-wrap gap-1.5 px-5 pt-3.5">
-      {lifts.map((lift) => {
-        const isActive = lift.key === active;
-        return (
-          <Chip
-            key={lift.key}
-            active={isActive}
-            aria-current={isActive ? "page" : undefined}
-            onClick={() => {
-              if (isActive) return;
-              startTransition(() => {
-                router.push(`/motor?lift=${encodeURIComponent(lift.key)}`);
-              });
-            }}
-            className={cn(
-              !isActive && "bg-surface",
-              pending && !isActive && "opacity-55",
-            )}
-          >
-            {lift.name}
-          </Chip>
-        );
-      })}
+    <div className="flex flex-wrap gap-2">
+      {lifts.map((lift) => (
+        <Chip
+          key={lift.key}
+          active={lift.key === active}
+          disabled={pending}
+          onClick={() =>
+            startTransition(() =>
+              router.replace(`/tu/pesos?lift=${encodeURIComponent(lift.key)}`, {
+                scroll: false,
+              }),
+            )
+          }
+        >
+          {lift.name}
+        </Chip>
+      ))}
     </div>
   );
 }

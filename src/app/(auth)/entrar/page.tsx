@@ -2,32 +2,36 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useActionState } from "react";
+import { Suspense, useActionState, useState } from "react";
 
+import { Alert, SubmitBar } from "@/components/auth/form-bits";
+import { Field, linkClass } from "@/components/ui/kit";
 import { signIn, type AuthState } from "@/lib/actions/auth";
-import { Alert, Field, SubmitBar } from "@/components/auth/form-bits";
 
 function SignInForm() {
   const params = useSearchParams();
   const next = params.get("next") ?? "/";
-  const [state, action] = useActionState<AuthState, FormData>(signIn, {});
+  const [state, action] = useActionState<AuthState, FormData>(
+    signIn,
+    // Where /auth/callback sends a link that expired or was already used.
+    params.get("error") ? { error: "Ese enlace ya no vale. Pide otro." } : {},
+  );
+  // React empties an uncontrolled form once its action returns: a wrong
+  // password must not cost the address too.
+  const [email, setEmail] = useState("");
 
   return (
-    <div>
-      <h1 className="text-[34px] leading-[1.1] font-extrabold tracking-[-0.02em]">
-        Entrar
-      </h1>
-      <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
-        El motor calcula el peso de cada sesión. Tú solo levantas.
-      </p>
-
-      <form action={action} className="mt-7 flex flex-col gap-4">
+    <>
+      <h2 className="text-head">Entrar</h2>
+      <form action={action} className="mt-6 flex flex-col gap-5">
         <input type="hidden" name="next" value={next} />
         <Field
           label="Correo"
           name="email"
           type="email"
           autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           required
         />
         <Field
@@ -37,19 +41,18 @@ function SignInForm() {
           autoComplete="current-password"
           required
         />
-        {state.error ? <Alert tone="error">{state.error}</Alert> : null}
+        <Alert {...state} />
         <SubmitBar pendingLabel="Entrando…">Entrar</SubmitBar>
       </form>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4">
-        <Link href="/registro" className="inline-flex min-h-11 items-center text-[14px] font-bold text-clay">
+      <div className="mt-4 flex flex-wrap justify-between gap-x-5">
+        <Link href="/registro" className={linkClass()}>
           Crear cuenta
         </Link>
-        <Link href="/recuperar" className="inline-flex min-h-11 items-center text-[14px] font-semibold text-mid">
+        <Link href="/recuperar" className={linkClass()}>
           He olvidado la contraseña
         </Link>
       </div>
-    </div>
+    </>
   );
 }
 

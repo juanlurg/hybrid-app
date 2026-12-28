@@ -37,7 +37,7 @@ export async function linkWatch(apiKey: string): Promise<Result> {
   if (error) return { ok: false, error: error.message };
 
   await syncWatch(user.id);
-  revalidatePath("/ajustes");
+  revalidatePath("/tu", "layout");
   return { ok: true };
 }
 
@@ -60,6 +60,6 @@ export async function unlinkWatch(): Promise<Result> {
     .delete()
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/ajustes");
+  revalidatePath("/tu", "layout");
   return { ok: true };
 }

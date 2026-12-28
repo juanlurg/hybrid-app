@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { Cta, linkClass } from "@/components/ui/kit";
+import { Sheet } from "@/components/ui/sheet";
+import { cn } from "@/lib/cn";
 import {
   clearSyncFailure,
   oldestPendingAt,
@@ -22,13 +26,14 @@ interface Snapshot {
 
 /**
  * The queue made visible. Renders nothing while everything is synced;
- * otherwise one hairline row that tells the truth: waiting for network,
- * stuck for days, blocked by auth/programme, or rejected outright.
- * Non-negotiable 8 says the history is the only irreplaceable thing —
- * "weeks of sessions live only in this phone" must never be silent.
+ * otherwise a few words that open the truth: waiting for network, stuck for
+ * days, blocked by auth/programme, or rejected outright. Non-negotiable 8
+ * says the history is the only irreplaceable thing — "weeks of sessions
+ * live only in this phone" must never be silent.
  */
 export function SyncStatus() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [open, setOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -65,65 +70,82 @@ export function SyncStatus() {
   }, [refresh]);
 
   if (!snap) return null;
-  const { pending, ageDays: days, stuck, alerts } = snap;
+  const { pending, ageDays, stuck, alerts } = snap;
   const rejected = alerts.failure;
   if (pending === 0 && !rejected) return null;
 
-  const blockedCopy =
-    alerts.blocked?.error === "no_active_program"
-      ? "no hay programa activo — actívalo en Ajustes → Datos → Programas."
-      : alerts.blocked?.error === "not_authenticated"
-        ? "la sesión ha caducado — abre cualquier pantalla para renovarla."
-        : alerts.blocked?.error === "bad_request"
-          ? "el servidor no entiende este cliente — recarga la app."
-          : null;
+  const blocked = pending > 0 ? alerts.blocked?.error : undefined;
+  const one = pending === 1;
 
   return (
-    <div className="flex flex-col gap-2 px-5 pb-3">
-      {rejected ? (
-        <div className="flex items-start gap-2.5 rounded-r-sm border-l-[4px] border-fail py-0.5 pl-3">
-          <p className="flex-1 text-[12.5px] leading-[1.5]">
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={cn(
+          "num flex min-h-11 items-center text-[17px] font-bold whitespace-nowrap underline decoration-2 underline-offset-4",
+          (rejected || stuck || blocked) && "text-alert",
+        )}
+      >
+        {rejected ? `${rejected.opCount} sin guardar` : `${pending} sin subir`}
+      </button>
+
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={rejected ? "No se han guardado" : "Sin subir"}
+        footer={
+          rejected ? (
+            <Cta
+              onClick={() => {
+                setOpen(false);
+                void clearSyncFailure().then(refresh);
+              }}
+            >
+              Entendido
+            </Cta>
+          ) : undefined
+        }
+      >
+        {rejected ? (
+          <p className="text-note">
             El servidor rechazó{" "}
-            <span className="num font-semibold">{rejected.opCount}</span>{" "}
-            {rejected.opCount === 1 ? "apunte" : "apuntes"}:{" "}
-            {rejected.reasons[0]}. Esos datos no se van a subir.
+            {rejected.opCount === 1 ? "un apunte" : `${rejected.opCount} apuntes`} y
+            no se {rejected.opCount === 1 ? "va" : "van"} a subir. Motivo:{" "}
+            {rejected.reasons[0]}.
           </p>
+        ) : null}
+        {pending > 0 ? (
+          <p className={cn("text-note", rejected && "mt-4")}>
+            {one ? "Hay un apunte" : `Hay ${pending} apuntes`} solo en este móvil
+            {stuck
+              ? ` desde hace ${ageDays === 1 ? "un día" : `${ageDays} días`}, aunque hay red. `
+              : ". "}
+            {blocked === "no_active_program"
+              ? "Falta un plan activo: elígelo en Temporada → Cambiar de plan."
+              : blocked === "not_authenticated"
+                ? "La sesión ha caducado: abre cualquier pantalla para renovarla."
+                : blocked === "bad_request"
+                  ? "Esta versión de la app se ha quedado antigua: recárgala."
+                  : stuck
+                    ? "Algo lo está bloqueando. No borres la app ni sus datos."
+                    : `Se ${one ? "sube solo" : "suben solos"} cuando hay red.`}
+          </p>
+        ) : null}
+        {blocked === "no_active_program" ? (
+          <Link href="/temporada" className={linkClass("mt-2")}>
+            Ir a Temporada
+          </Link>
+        ) : blocked === "bad_request" ? (
           <button
             type="button"
-            onClick={() => {
-              void clearSyncFailure().then(() => void refresh());
-            }}
-            className="flex-none text-[11.5px] leading-none font-medium text-mid underline"
+            onClick={() => window.location.reload()}
+            className={linkClass("mt-2")}
           >
-            entendido
+            Recargar
           </button>
-        </div>
-      ) : null}
-
-      {pending > 0 ? (
-        <p
-          className={
-            stuck
-              ? "rounded-r-sm border-l-[4px] border-warn py-0.5 pl-3 text-[12.5px] leading-[1.5]"
-              : "text-[12px] leading-[1.45] text-faint"
-          }
-        >
-          <span className="num font-semibold">{pending}</span>{" "}
-          {pending === 1 ? "apunte pendiente" : "apuntes pendientes"} de subir
-          {stuck ? (
-            <>
-              {" "}
-              desde hace <span className="num font-semibold">{days}</span>{" "}
-              {days === 1 ? "día" : "días"} con red —{" "}
-              {blockedCopy ?? "algo lo está bloqueando."}
-            </>
-          ) : blockedCopy ? (
-            <> — {blockedCopy}</>
-          ) : (
-            ". Se sincronizan solos."
-          )}
-        </p>
-      ) : null}
-    </div>
+        ) : null}
+      </Sheet>
+    </>
   );
 }

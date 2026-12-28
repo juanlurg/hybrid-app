@@ -65,7 +65,7 @@ export function TopBar({
             <ChevronLeft aria-hidden size={26} strokeWidth={2.5} />
           </Link>
         ) : (
-          <span className="w-3.5" />
+          <span className="w-2.5" />
         )}
         <h1 className="min-w-0 flex-1 truncate text-lead">{title}</h1>
         {right}

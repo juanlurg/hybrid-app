@@ -42,9 +42,9 @@ export function planWarnings(input: PlanRuleInput): PlanWarning[] {
     warnings.push({
       tone: "warn",
       blocking: false,
-      title: `Fricción · ${prev.label} el día antes de la larga`,
+      title: `${prev.label} el día antes de la larga`,
       detail:
-        "Menos de 18 h entre cadena posterior pesada y la tirada larga. Si la larga se cae dos semanas seguidas, mueve la fuerza al jueves antes de tocar volumen.",
+        "Llegas a la carrera larga con las piernas cargadas. Si se te cae dos semanas seguidas, cambia esos días.",
     });
   }
 
@@ -56,9 +56,9 @@ export function planWarnings(input: PlanRuleInput): PlanWarning[] {
       warnings.push({
         tone: "warn",
         blocking: false,
-        title: `${slot.label}: ${sets} series ≈ ${Math.round(sets * 3.1 + 12)} min`,
+        title: `${slot.label}: ${sets} series son unos ${Math.round(sets * 3.1 + 12)} min`,
         detail:
-          "Por encima de 70 minutos la calidad de las últimas series cae. Recorta accesorio antes que series del básico.",
+          "A partir de 70 minutos las últimas series pierden calidad. Quita antes de los accesorios que del básico.",
       });
     }
     if (rows.length > 0 && !rows.some((e) => e.isPrimary)) {
@@ -67,7 +67,7 @@ export function planWarnings(input: PlanRuleInput): PlanWarning[] {
         blocking: true,
         title: `${slot.label} sin básico`,
         detail:
-          "Sin un básico marcado, la regla de regresión no tiene a qué agarrarse: esa sesión no mueve el motor.",
+          "Sin un básico, ese día no ajusta tus pesos.",
       });
     }
   }
@@ -84,7 +84,7 @@ export function planWarnings(input: PlanRuleInput): PlanWarning[] {
       blocking: true,
       title: "Sin bloque de movilidad",
       detail:
-        "Los correctivos eran innegociables en el plan original: 20 minutos diarios de glúteo, psoas y tobillo.",
+        "Pon un día de movilidad: son 20 minutos de glúteo, psoas y tobillo.",
     });
   }
 
@@ -94,7 +94,7 @@ export function planWarnings(input: PlanRuleInput): PlanWarning[] {
       blocking: true,
       title: `${strengthDays} días de fuerza con ${runDays} de carrera`,
       detail:
-        "Seis sesiones duras y un día libre. En híbrido eso se paga en la tirada larga antes que en el gimnasio.",
+        "Sobra una sesión dura. Cambia un día de fuerza por movilidad o descanso.",
     });
   }
 

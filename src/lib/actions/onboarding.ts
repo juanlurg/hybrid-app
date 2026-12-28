@@ -37,10 +37,10 @@ export async function completeOnboarding(
   const bodyWeight = weightRaw ? Number(weightRaw.replace(",", ".")) : null;
 
   if (lthr != null && (Number.isNaN(lthr) || lthr < 100 || lthr > 230)) {
-    return { error: "El LTHR tiene que estar entre 100 y 230 ppm." };
+    return { error: "El pulso umbral va de 100 a 230 ppm." };
   }
   if (bodyWeight != null && Number.isNaN(bodyWeight)) {
-    return { error: "El peso corporal no es un número." };
+    return { error: "Escribe el peso corporal con números, por ejemplo 72,5." };
   }
 
   const supabase = await createClient();
@@ -52,7 +52,10 @@ export async function completeOnboarding(
     ...(bodyWeight != null ? { p_body_weight_kg: bodyWeight } : {}),
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[onboarding] could not clone the template", error.message);
+    return { error: "No se ha podido montar el plan. Inténtalo otra vez." };
+  }
 
   revalidatePath("/", "layout");
   redirect("/");
@@ -92,7 +95,7 @@ export async function switchProgram(
  * active. Engine lifts the plan needs but the athlete does not track
  * yet must arrive as `seedRms` — their RMs belong to the athlete, never
  * to a default. This is what makes «puedes volver al anterior desde
- * Ajustes» true.
+ * Temporada» true.
  */
 export async function activateProgram(
   programId: string,
@@ -125,12 +128,14 @@ export async function activateProgram(
   const { data: exercises } = slotIds.length
     ? await supabase
         .from("program_exercises")
-        .select("lift_key")
+        .select("lift_key, name")
         .in("slot_id", slotIds)
         .not("lift_key", "is", null)
-    : { data: [] as Array<{ lift_key: string | null }> };
-  const needed = new Set(
-    (exercises ?? []).flatMap((e) => (e.lift_key ? [e.lift_key] : [])),
+    : { data: [] as Array<{ lift_key: string | null; name: string }> };
+  const needed = new Map(
+    (exercises ?? []).flatMap((e) =>
+      e.lift_key ? [[e.lift_key, e.name] as const] : [],
+    ),
   );
 
   const { data: lifts } = await supabase
@@ -138,7 +143,7 @@ export async function activateProgram(
     .select("key")
     .eq("user_id", user.id);
   const tracked = new Set((lifts ?? []).map((l) => l.key));
-  const missing = [...needed].filter((k) => !tracked.has(k));
+  const missing = [...needed.keys()].filter((k) => !tracked.has(k));
   const unseeded = missing.filter(
     (k) => !(seedRms && Number.isFinite(seedRms[k]) && seedRms[k] > 0),
   );
@@ -146,7 +151,7 @@ export async function activateProgram(
     return {
       ok: false,
       missingLifts: unseeded,
-      error: `Faltan las RM de: ${unseeded.join(", ")}.`,
+      error: `Faltan las RM de: ${unseeded.map((k) => needed.get(k)).join(", ")}.`,
     };
   }
   if (missing.length > 0) {
@@ -154,7 +159,7 @@ export async function activateProgram(
       missing.map((key) => ({
         user_id: user.id,
         key,
-        name: key.charAt(0).toUpperCase() + key.slice(1),
+        name: needed.get(key)!,
         kind: (["sentadilla", "hipthrust", "rdl"].includes(key)
           ? "lower"
           : "upper") as "lower" | "upper",

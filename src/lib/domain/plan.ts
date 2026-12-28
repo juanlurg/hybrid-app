@@ -436,6 +436,52 @@ export function resolveWeek(opts: ResolveOptions): ResolvedDay[] {
   return Array.from({ length: 7 }, (_, i) => resolveDay(opts, i));
 }
 
+/**
+ * The week a phase asks for, with the days already lived as they were lived.
+ * Moving a session to another weekday rewrites the template, not the past: a
+ * date keeps the slot it was trained with when its new one has nothing.
+ */
+export function asTrained(
+  { phase, week, ctx }: ResolveOptions,
+  sessions: Array<{ scheduled_on: string; slot_id: string | null }>,
+): AthleteContext {
+  const slots = new Set(
+    ctx.slots.filter((s) => s.phase_id === phase.id).map((s) => s.id),
+  );
+  return {
+    ...ctx,
+    days: ctx.days.map((d) => {
+      if (d.phase_id !== phase.id) return d;
+      const date = dateForPhaseDay(
+        { startsOn: phase.starts_on as IsoDate },
+        week,
+        d.day_index,
+      );
+      const there = sessions.filter(
+        (s) => s.scheduled_on === date && s.slot_id != null && slots.has(s.slot_id),
+      );
+      return there.length === 0 || there.some((s) => s.slot_id === d.slot_id)
+        ? d
+        : { ...d, slot_id: there[0].slot_id! };
+    }),
+  };
+}
+
+/** Neighbours that share a superset come back as one group. */
+export function groupSupersets<T>(
+  items: T[],
+  tieOf: (item: T) => number | null | undefined,
+): T[][] {
+  const groups: T[][] = [];
+  for (const item of items) {
+    const tie = tieOf(item);
+    const last = groups.at(-1);
+    if (last && tie != null && tieOf(last[0]) === tie) last.push(item);
+    else groups.push([item]);
+  }
+  return groups;
+}
+
 const WEEKDAYS = [
   "lunes",
   "martes",

@@ -4,13 +4,41 @@ import { linkClass } from "@/components/ui/kit";
 import type { ResolvedExercise } from "@/lib/domain/plan";
 import { formatWeight } from "@/lib/engine";
 
+/** Where a weight that no RM decides comes from, and what moves it. */
+function accessoryRule(e: ResolvedExercise): string | null {
+  if (e.loadMode === "bodyweight") return null;
+  if (e.loadMode === "rpe") {
+    return e.weightKg == null
+      ? "Elígelo tú. La próxima vez verás aquí el que pongas."
+      : "Es el que pusiste la última vez. Cámbialo según te sientas.";
+  }
+  // Without a range there is no top to reach, so the jump needs a noted RIR.
+  const earned =
+    e.effort === "amrap"
+      ? null
+      : e.repMin === e.repMax
+        ? "Sube cuando completas todas las series y anotas que te sobraban reps."
+        : `Sube cuando haces ${e.repMax}${e.effort === "seconds" ? "″" : ""} en todas las series.`;
+  return ["Cada sesión empieza con el peso de la anterior.", earned].filter(Boolean).join(" ");
+}
+
 /**
  * The sum behind a basic's weight, read off the engine's own breakdown —
- * nothing is worked out here.
+ * nothing is worked out here. An accessory gets its rule in a line.
  */
 export function WhyWeight({ exercise }: { exercise: ResolvedExercise }) {
   const b = exercise.breakdown;
-  if (!b) return null;
+  if (!b) {
+    const rule = accessoryRule(exercise);
+    return rule ? (
+      <section className="mt-5">
+        <h3 className="text-name">
+          {exercise.weightKg == null ? "¿Cuánto peso?" : `¿Por qué ${exercise.weightLabel}?`}
+        </h3>
+        <p className="mt-1 text-note text-mut">{rule}</p>
+      </section>
+    ) : null;
+  }
   const terms: Array<[string, string]> = [
     ["Tu RM", `${formatWeight(b.e1rmKg)} kg`],
   ];

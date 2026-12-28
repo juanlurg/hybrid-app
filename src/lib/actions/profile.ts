@@ -9,11 +9,10 @@ import type { Database } from "@/lib/supabase/database.types";
 type ProfileUpdate = Database["public"]["Tables"]["profiles"]["Update"];
 type Result = { ok: boolean; error?: string };
 
-/** Only these columns can be written from the Ajustes screen. */
+/** Only these columns can be written from the screens under Tú. */
 const WRITABLE = new Set<keyof ProfileUpdate>([
   "display_name",
   "body_weight_kg",
-  "height_cm",
   "bar_kg",
   "plates_kg",
   "dumbbell_step_kg",
@@ -52,22 +51,13 @@ export async function updateProfile(patch: ProfileUpdate): Promise<Result> {
     .from("profiles")
     .update(clean)
     .eq("id", user.id);
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    console.error("[profile] save failed", { message: error.message });
+    return { ok: false, error: "No se ha podido guardar. Inténtalo otra vez." };
+  }
 
   revalidatePath("/", "layout");
   return { ok: true };
-}
-
-export async function togglePlate(plateKg: number): Promise<Result> {
-  const athlete = await loadAthlete();
-  if (!athlete) return { ok: false, error: "Sin sesión iniciada." };
-
-  const current = (athlete.ctx.profile.plates_kg ?? []).map(Number);
-  const next = current.includes(plateKg)
-    ? current.filter((p) => p !== plateKg)
-    : [...current, plateKg].sort((a, b) => b - a);
-
-  return updateProfile({ plates_kg: next });
 }
 
 /** Wipe the training history for the active program. Irreversible. */
@@ -82,7 +72,10 @@ export async function clearHistory(): Promise<Result> {
     .delete()
     .eq("user_id", athlete.userId)
     .eq("program_id", athlete.ctx.program.id);
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    console.error("[profile] wipe failed", { message: error.message });
+    return { ok: false, error: "No se ha podido borrar. Inténtalo otra vez." };
+  }
 
   revalidatePath("/", "layout");
   return { ok: true };

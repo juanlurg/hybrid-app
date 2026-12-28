@@ -10,6 +10,20 @@ export interface AuthState {
   notice?: string;
 }
 
+/** Supabase answers in English. */
+const PLAIN: Record<string, string> = {
+  "Invalid login credentials": "Correo o contraseña incorrectos.",
+  "User already registered": "Ya hay una cuenta con ese correo.",
+  "Email not confirmed": "Falta confirmar el correo que te enviamos.",
+  "Unable to validate email address: invalid format":
+    "Ese correo no está bien escrito.",
+  "Email rate limit exceeded": "Demasiados intentos. Prueba dentro de un rato.",
+  "email rate limit exceeded": "Demasiados intentos. Prueba dentro de un rato.",
+  "fetch failed": "Sin conexión. Inténtalo cuando vuelva la red.",
+};
+
+const plain = ({ message }: { message: string }) => PLAIN[message] ?? message;
+
 export async function signIn(
   _prev: AuthState,
   formData: FormData,
@@ -22,14 +36,7 @@ export async function signIn(
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) {
-    return {
-      error:
-        error.message === "Invalid login credentials"
-          ? "Correo o contraseña incorrectos."
-          : error.message,
-    };
-  }
+  if (error) return { error: plain(error) };
 
   revalidatePath("/", "layout");
   redirect(next.startsWith("/") ? next : "/");
@@ -53,7 +60,7 @@ export async function signUp(
     password,
     options: { data: { display_name: displayName } },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
 
   // Local Supabase auto-confirms; a cloud project with email confirmation
   // returns a user without a session.
@@ -84,6 +91,6 @@ export async function requestPasswordReset(
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email);
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   return { notice: "Si esa cuenta existe, el correo ya va de camino." };
 }

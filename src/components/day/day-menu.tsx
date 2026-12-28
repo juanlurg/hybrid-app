@@ -1,16 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useCallback, useOptimistic, useState, useTransition } from "react";
 
 import type { DayTarget } from "@/components/session/start-session-button";
-import { Cta, List, Problem, Row } from "@/components/ui/kit";
+import { Cta, List, Row } from "@/components/ui/kit";
 import { Sheet } from "@/components/ui/sheet";
+import { Toast } from "@/components/ui/toast";
 import { setSessionStatus } from "@/lib/actions/session";
 import type { DayState } from "@/lib/data/week";
 
 /**
  * Everything a day can be other than trained: skipped (and unskipped),
- * joined by an extra session, or changed in the plan for good.
+ * joined by an extra session, or changed in the plan for good. Skipping asks
+ * nothing: the button it came from turns into its undo.
  */
 export function DayMenu({
   day,
@@ -30,43 +32,41 @@ export function DayMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [shown, show] = useOptimistic(state);
+  const [, start] = useTransition();
+  const dismiss = useCallback(() => setError(null), []);
 
   function mark(status: "skipped" | "planned") {
+    setOpen(false);
     setError(null);
     start(async () => {
+      show(status);
       try {
         const res = await setSessionStatus({ ...day, status });
-        if (res.ok) setOpen(false);
-        else setError(res.error ?? "No se ha podido guardar.");
+        if (!res.ok) setError("No se ha podido guardar. Inténtalo otra vez.");
       } catch {
         setError("Sin conexión. Inténtalo cuando vuelva la red.");
       }
     });
   }
 
-  if (state === "skipped") {
-    return (
-      <div>
-        <Cta tone="quiet" disabled={pending} onClick={() => mark("planned")}>
-          Deshacer
-        </Cta>
-        {error ? <Problem>{error}</Problem> : null}
-      </div>
-    );
-  }
-
   return (
     <>
-      <Cta tone="quiet" onClick={() => setOpen(true)}>
-        Cambiar
-      </Cta>
+      {shown === "skipped" ? (
+        <Cta tone="quiet" onClick={() => mark("planned")}>
+          Deshacer
+        </Cta>
+      ) : (
+        <Cta tone="quiet" onClick={() => setOpen(true)}>
+          Cambiar
+        </Cta>
+      )}
       <Sheet open={open} onClose={() => setOpen(false)} title={day.title}>
         <List>
-          {canSkip && (state === "planned" || state === "missed") ? (
+          {canSkip && (shown === "planned" || shown === "missed") ? (
             <Row
               title={isToday ? "Hoy no puedo" : "No voy a poder"}
-              sub="Queda como saltada. Puedes deshacerlo."
+              sub="Queda como saltada y el plan sigue igual."
               onClick={() => mark("skipped")}
               chevron={false}
             />
@@ -80,12 +80,12 @@ export function DayMenu({
           ) : null}
           <Row
             title="Cambiar el plan"
-            sub="Mover días o cambiar ejercicios en toda la fase."
+            sub="Días y ejercicios, para toda la fase."
             href={editHref}
           />
         </List>
-        {error ? <Problem>{error}</Problem> : null}
       </Sheet>
+      <Toast message={error} onDismiss={dismiss} />
     </>
   );
 }

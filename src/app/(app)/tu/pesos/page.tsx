@@ -1,428 +1,252 @@
-import { ChevronRight } from "lucide-react";
-import Link from "next/link";
-
+import { Figure, Fold, List, Row, Screen, Section, TopBar } from "@/components/ui/kit";
 import { requireAthlete } from "@/lib/data/athlete";
-import { liftStateFrom, phaseEngineConfig, phaseSpans } from "@/lib/domain/plan";
-import { formatDayShort, placeDate, type IsoDate } from "@/lib/domain/calendar";
-import {
-  formatWeight,
-  isDeloadWeek,
-  regressionLadder,
-  roundToStep,
-  weekInCycle,
-  workingWeight,
-  workingWeightKg,
-  type RegressionRule,
-} from "@/lib/engine";
+import { formatDayShort } from "@/lib/domain/calendar";
+import { liftStateFrom, phaseEngineConfig } from "@/lib/domain/plan";
+import { formatWeight, regressionLadder, workingWeight } from "@/lib/engine";
 import { createClient } from "@/lib/supabase/server";
-import { accentFor, TONE } from "@/components/ui/legacy-accents";
-import { Card, Fold, Row, RowStack, SectionLabel, TopBar } from "@/components/ui/legacy-kit";
-import { cn } from "@/lib/cn";
+import type { Database } from "@/lib/supabase/database.types";
 
+import { RULE_LABEL } from "../labels";
+import { EngineForm } from "./engine-form";
 import { LiftPicker } from "./lift-picker";
 
-/** Coloured left rule per engine event kind. */
-const EVENT_TONE: Record<string, string> = {
-  fail_hold: TONE.warn,
-  fail_penalty: TONE.fail,
-  clean_reset: TONE.ok,
-  lthr_test: accentFor("run"),
-  ai_change: accentFor("strength"),
-  cycle_bump: accentFor("strength"),
+type EventRow = Pick<
+  Database["public"]["Tables"]["engine_events"]["Row"],
+  "id" | "created_at" | "kind" | "title" | "detail" | "reverted_at"
+>;
+
+const EVENT_COLUMNS = "id, created_at, kind, title, detail, reverted_at";
+
+/** How many changes of a lift show before the rest fold. */
+const RECENT = 5;
+
+const ORDINALS = ["Primer fallo", "Segundo seguido", "Tercero seguido"];
+
+/** In the page of the lift its name is a repeat; the stored title carries it. */
+const EVENT_TITLE: Partial<Record<EventRow["kind"], string>> = {
+  clean_reset: "Sesión completa, sin fallos",
+  manual_rm: "RM cambiada a mano",
 };
 
-const RULE_LABEL: Record<RegressionRule, string> = {
-  conservative: "conservadora",
-  standard: "estándar",
-  aggressive: "agresiva",
-};
-
-/**
- * A rung is coloured by what it actually costs, not by its position: a rule
- * that only freezes the weight twice stays amber twice. Outlined rather than
- * filled — `warn` and `fail` swap lightness between themes, so nothing sits
- * legibly on top of them in both.
- */
-function rungTone(cut: number, isLast: boolean) {
-  if (cut === 0) return { borderColor: TONE.warn, color: TONE.warn };
-  if (isLast) return { borderColor: TONE.fail, color: TONE.fail };
-  return { borderColor: accentFor("strength"), color: TONE.ok };
+function Change({ event: e, ofLift }: { event: EventRow; ofLift: boolean }) {
+  const title = (ofLift && EVENT_TITLE[e.kind]) || e.title;
+  // The log explains the rule every time; here what changed is enough.
+  const detail = ofLift ? e.detail.split(/[.;] /)[0] : e.detail;
+  return (
+    <Row
+      title={e.reverted_at ? <s className="font-medium">{title}</s> : title}
+      sub={e.reverted_at ? "Deshecho" : detail || undefined}
+      value={formatDayShort(e.created_at.slice(0, 10))}
+      className="items-start"
+    />
+  );
 }
 
 /**
- * The one place the engine explains itself: where this week's weight comes
- * from, what the season looks like, what a miss does, and everything it has
- * done so far. Every other screen states the result and links here.
+ * Why a lift weighs what it weighs this week, what a miss does to it and
+ * everything that has changed it so far. The rules live folded at the end.
  */
-export default async function MotorPage({
+export default async function PesosPage({
   searchParams,
 }: {
   searchParams: Promise<{ lift?: string | string[] }>;
 }) {
-  const athlete = await requireAthlete();
-  const { ctx, config, placement, seasonWeeks } = athlete;
-
-  const lifts = [...ctx.lifts].sort((a, b) => a.key.localeCompare(b.key));
-
-  if (lifts.length === 0) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <TopBar title="Cómo calcula el motor" href="/programa" />
-        <p className="px-5 pt-5 text-[13px] leading-[1.55] text-mid">
-          Este programa no tiene básicos con RM asociada, así que el motor no
-          calcula ningún peso. Añade tus RM en Plan y esta pantalla empieza a
-          tener números.
-        </p>
-      </div>
-    );
-  }
-
-  const raw = (await searchParams).lift;
-  const requested = Array.isArray(raw) ? raw[0] : raw;
-  const liftRow = lifts.find((l) => l.key === requested) ?? lifts[0];
-  const lift = liftStateFrom(liftRow);
-
-  /* ── the numbers ─────────────────────────────────────────────── */
-
-  // Project the season phase by phase: each phase runs its own
-  // progression on its own local weeks (F2's wave, F3/F4's fixed %).
-  const orderedPhases = [...ctx.phases].sort((a, b) => a.position - b.position);
-  const currentPhase =
-    ctx.phases.find((p) => p.id === placement.phase.id) ?? orderedPhases[0];
-  const phaseConfig = phaseEngineConfig(config, currentPhase);
-
-  const cleanLift = { ...lift, hold: false, holdAtKg: null };
-  const series: number[] = [];
-  const deloadFlags: boolean[] = [];
-  for (const p of orderedPhases) {
-    const pc = phaseEngineConfig(config, p);
-    for (let w = 1; w <= p.weeks; w++) {
-      series.push(workingWeightKg(cleanLift, w, pc));
-      deloadFlags.push(isDeloadWeek(w, pc));
-    }
-  }
-
-  const breakdown = workingWeight(lift, placement.week, phaseConfig);
-  const currentKg = breakdown.workingKg;
-  const cycleWeek = weekInCycle(placement.week, phaseConfig.cycleWeeks) + 1;
-
-  const maxKg = series.reduce((acc, v) => Math.max(acc, v), 0);
-  const incKg = lift.kind === "lower" ? config.incLowerKg : config.incUpperKg;
-  const penalisedRmKg = roundToStep(
-    lift.e1rmKg * (1 - lift.penalty),
-    config.roundingKg,
-  );
-
-  // What the *next* miss does. Under the conservative rule that is another
-  // hold, not a cut — promising "la RM baja un 0 %" would be a lie.
-  const ladder = regressionLadder(config.regressionRule);
-  const nextPenalty = ladder[Math.min(lift.failCount, 2)];
-  const firstCutStrike = ladder.findIndex((p) => p > 0) + 1;
-  const nextStepText =
-    nextPenalty > 0
-      ? `Otro fallo y la RM baja un ${Math.round(nextPenalty * 100)} %.`
-      : firstCutStrike > 0
-        ? `Otro fallo y el peso se vuelve a repetir: con esta regla la RM no ` +
-          `baja hasta el fallo ${firstCutStrike}.`
-        : `Otro fallo y el peso se vuelve a repetir: con esta regla la RM no ` +
-          `baja nunca por fallos de rango.`;
-
-  /* ── failures on this lift, and the engine's log ─────────────── */
+  const { ctx, config, placement, userId } = await requireAthlete();
+  const p = ctx.profile;
+  const requested = (await searchParams).lift;
+  const liftRow = ctx.lifts.find((l) => l.key === requested) ?? ctx.lifts[0];
 
   const supabase = await createClient();
-
-  const [failRes, { data: eventRows }] = await Promise.all([
+  const events = () =>
     supabase
       .from("engine_events")
-      .select("session_id")
-      .eq("user_id", athlete.userId)
-      .eq("lift_id", liftRow.id)
-      .in("kind", ["fail_hold", "fail_penalty"])
-      .is("reverted_at", null),
-    supabase
-      .from("engine_events")
-      .select("*")
-      .eq("user_id", athlete.userId)
+      .select(EVENT_COLUMNS)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+  const [{ data: ofLift }, { data: rest }] = await Promise.all([
+    liftRow ? events().eq("lift_id", liftRow.id) : { data: [] },
+    // Accessories, the plan, the zones: what no lift owns.
+    events()
+      .is("lift_id", null)
       .or(`program_id.eq.${ctx.program.id},program_id.is.null`)
-      .order("created_at", { ascending: false })
       .limit(40),
   ]);
+  const changes = ofLift ?? [];
 
-  const failEvents = failRes.data ?? [];
-  const failSessionIds = failEvents
-    .map((e) => e.session_id)
-    .filter((id): id is string => Boolean(id));
-  const failSessionRes = failSessionIds.length
-    ? await supabase
-        .from("sessions")
-        .select("id, scheduled_on")
-        .eq("user_id", athlete.userId)
-        .in("id", failSessionIds)
-    : null;
-
-  // `engine_events.week` is the week inside its phase, not the season week the
-  // chart runs on, so the session's own date is the only thing that can place a
-  // failure. An event we cannot place stays off the chart instead of staining
-  // whichever bar happens to carry that number.
-  const spans = phaseSpans(ctx.phases);
-  const failDates = new Map<string, IsoDate>(
-    (failSessionRes?.data ?? []).map((s) => [s.id, s.scheduled_on as IsoDate]),
-  );
-  const failWeeks = new Set<number>();
-  for (const event of failEvents) {
-    const iso = event.session_id ? failDates.get(event.session_id) : undefined;
-    if (!iso) continue;
-    const week = placeDate(spans, iso)?.absoluteWeek;
-    if (week != null && week >= 1) failWeeks.add(week);
-  }
-
-  /* ── the breakdown, term by term ─────────────────────────────── */
-
-  const terms: Array<{ label: string; value: string }> = [
-    { label: "RM estimada", value: `${formatWeight(breakdown.e1rmKg)} kg` },
-    {
-      label: "Recorte por fallos",
-      value:
-        breakdown.penalty > 0
-          ? `−${Math.round(breakdown.penalty * 100)} %`
-          : "ninguno",
-    },
-    {
-      label: "Subida por ciclos cerrados",
-      value:
-        breakdown.cycleBumpKg > 0
-          ? `+${formatWeight(breakdown.cycleBumpKg)} kg`
-          : "todavía ninguna",
-    },
-    {
-      label:
-        phaseConfig.progressionMode === "fixed_pct"
-          ? "Porcentaje fijo de la fase"
-          : `Semana ${cycleWeek} de ${phaseConfig.cycleWeeks} del ciclo`,
-      value: `${Math.round(breakdown.waveFactor * 100)} % de la RM${
-        breakdown.isDeload ? " · descarga" : ""
-      }`,
-    },
-    {
-      label: "Redondeo a lo que puedes cargar",
-      value: `${formatWeight(breakdown.roundingKg)} kg`,
-    },
-  ];
-
-  if (breakdown.isHeld) {
-    terms.push({
-      label: "Peso congelado",
-      value: `repite ${formatWeight(currentKg)} kg`,
-    });
-  }
-
-  const stateText = breakdown.isHeld
-    ? `Se repite ${formatWeight(currentKg)} kg en la próxima sesión de ` +
-      `${liftRow.name.toLowerCase()}. Tocaba subir a ` +
-      `${formatWeight(breakdown.uncappedKg)} kg, pero fallaste el mínimo del ` +
-      `rango y el motor congela el peso en vez de subir. ${nextStepText}`
-    : lift.hold && lift.holdAtKg != null
-      ? `Hay un fallo abierto: el peso no pasará de ` +
-        `${formatWeight(Number(lift.holdAtKg))} kg hasta una sesión limpia a ` +
-        `ese peso. Esta semana toca menos ` +
-        `(${formatWeight(currentKg)} kg), así que el tope no se nota — pero ` +
-        `sigue ahí.`
-      : lift.penalty > 0
-        ? `RM estimada a ${formatWeight(penalisedRmKg)} kg tras un recorte del ` +
-          `${Math.round(lift.penalty * 100)} %. Los pesos se recalculan sobre ` +
-          `ese número: ${formatWeight(currentKg)} kg. Una sesión con todas las ` +
-          `series dentro del rango pone el contador de fallos a cero; la RM ` +
-          `vuelve a subir con cada ciclo, no de golpe.`
-        : `Sin fallos abiertos: cada ciclo cerrado suma ` +
-          `${formatWeight(incKg)} kg. Solo los básicos mueven el motor.`;
+  const names = (kind: "lower" | "upper") =>
+    ctx.lifts.filter((l) => l.kind === kind).map((l) => l.name).join(", ");
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <TopBar title="Cómo calcula el motor" href="/programa" />
+    <Screen>
+      <TopBar title="Tus pesos" href="/tu" />
 
-      <LiftPicker
-        lifts={lifts.map((l) => ({ key: l.key, name: l.name }))}
-        active={liftRow.key}
-      />
-
-      <div className="no-scrollbar under-tabs flex-1 overflow-auto">
-        {/* ── where this week's number comes from ──────────────── */}
-        <div className="px-5 pt-4">
-          <Card>
-            <div className="text-[11px] leading-none font-bold tracking-[0.13em] text-clay uppercase">
-              {liftRow.name} · esta semana
-            </div>
-
-            <dl className="mt-3 flex flex-col gap-[9px]">
-              {terms.map((term) => (
-                <div key={term.label} className="flex items-baseline gap-2.5">
-                  <dt className="flex-1 text-[13px] leading-[1.3] font-medium text-mid">
-                    {term.label}
-                  </dt>
-                  <dd className="num flex-none text-[13.5px] leading-none font-bold">
-                    {term.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-
-            <div className="mt-3.5 flex items-baseline gap-2.5 border-t border-line pt-4">
-              <span className="flex-1 text-[15px] leading-none font-bold">
-                Peso de trabajo
-              </span>
-              <span className="num flex-none text-[36px] leading-none font-extrabold tracking-[-0.03em] text-clay">
-                {formatWeight(currentKg)}
-                <span className="text-[15px] font-bold tracking-normal text-mid"> kg</span>
-              </span>
-            </div>
-
-            <p className="mt-3 text-[13px] leading-[1.5] font-medium text-mid">
-              {stateText}
-            </p>
-          </Card>
-        </div>
-
-        {/* ── the season, projected ────────────────────────────── */}
-        <div className="px-5 pt-3.5">
-          <Card>
-            <div className="text-[15px] leading-tight font-bold">
-              Toda la temporada
-            </div>
-            <div
-              className="mt-4 flex h-[88px] items-end gap-0.5 border-b border-edge"
-              role="img"
-              aria-label={`Peso de trabajo de ${liftRow.name} por semana, de la 1 a la ${seasonWeeks}`}
-            >
-              {series.map((value, i) => {
-                const week = i + 1;
-                const failed = failWeeks.has(week);
-                const isNow = week === placement.absoluteWeek;
-                return (
-                  <div
-                    key={week}
-                    className={cn(
-                      "min-w-0 flex-1 rounded-t-[2px]",
-                      failed
-                        ? "bg-fail"
-                        : isNow
-                          ? "bg-clay-line"
-                          : deloadFlags[i]
-                            ? // `soft` is white-on-white against the card in
-                              // the light theme; `quiet` still reads as dimmer.
-                              "bg-quiet"
-                            : "bg-hairline",
-                    )}
-                    style={{
-                      height: `${maxKg > 0 ? Math.max(4, (value / maxKg) * 100) : 4}%`,
-                    }}
-                    title={`Semana ${week} · ${formatWeight(value)} kg`}
-                  />
-                );
-              })}
-            </div>
-            <p className="mt-2.5 text-[12.5px] leading-[1.5] font-medium text-mid">
-              Lo que pedirá el plan cada semana si no hay fallos · máximo{" "}
-              {formatWeight(maxKg)} kg. Destacada, esta semana; tenues, descargas
-              {failWeeks.size > 0 ? "; rojo, semanas con fallo" : ""}.
-            </p>
-          </Card>
-        </div>
-
-        {/* ── what a miss does ─────────────────────────────────── */}
-        <Fold
-          className="mt-3.5"
-          title="Si fallas el rango"
-          summary={`Regla ${RULE_LABEL[config.regressionRule]} · solo los básicos`}
-        >
-          <ol className="flex flex-col gap-2.5">
-            {ladder.map((cut, i) => {
-              const isLast = i === ladder.length - 1;
-              return (
-                <li key={i} className="flex items-start gap-2.5">
-                  <span
-                    aria-hidden
-                    className="num flex h-5 w-5 flex-none items-center justify-center rounded-full border text-[11px] leading-none font-bold"
-                    style={rungTone(cut, isLast)}
-                  >
-                    {i + 1}
-                  </span>
-                  <span className="flex-1 text-[13px] leading-[1.45]">
-                    {cut === 0
-                      ? "Se repite el mismo peso en la próxima sesión. La RM no baja."
-                      : `La RM estimada baja un ${Math.round(cut * 100)} % y los pesos se recalculan${
-                          isLast ? ", con una descarga forzada: 2 series al 70 %." : "."
-                        }`}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-          <p className="mt-3.5 border-t border-line pt-2.5 text-[12px] leading-[1.45] text-mid">
-            Fallo = una serie del básico por debajo del mínimo del rango, o
-            RIR 0. Una sesión limpia reinicia el contador.
-          </p>
-        </Fold>
-
-        {/* ── everything it has done ───────────────────────────── */}
-        <SectionLabel>Lo que ha hecho el motor</SectionLabel>
-        <RowStack className="mt-2.5">
-          {(eventRows ?? []).length === 0 ? (
-            <Row>
-              <p className="text-[13px] leading-[1.55] text-mid">
-                Todavía nada. Cada cambio — congelar un peso, recortar una RM,
-                subir un accesorio — queda aquí con su semana y su detalle.
-              </p>
-            </Row>
-          ) : (
-            (eventRows ?? []).map((e) => {
-              const reverted = Boolean(e.reverted_at);
-              return (
-                <Row key={e.id}>
-                  <div
-                    className="rounded-r-sm border-l-[4px] py-0.5 pl-3"
-                    style={{ borderColor: EVENT_TONE[e.kind] ?? TONE.ink }}
-                  >
-                    <div className="flex items-baseline gap-2">
-                      <span className="num text-[12px] leading-none font-semibold text-mid">
-                        {formatDayShort(e.created_at.slice(0, 10) as IsoDate)}
-                        {e.week != null ? ` · semana ${e.week}` : ""}
-                      </span>
-                      {reverted ? (
-                        <span className="text-[12px] leading-none font-semibold text-faint">
-                          deshecho
-                        </span>
-                      ) : null}
-                    </div>
-                    <div
-                      className={cn(
-                        "mt-1.5 text-[14px] leading-[1.3] font-bold",
-                        reverted && "text-faint line-through",
-                      )}
-                    >
-                      {e.title}
-                    </div>
-                    {e.detail ? (
-                      <div className="mt-1.5 text-[12.5px] leading-[1.5] text-mid">
-                        {e.detail}
-                      </div>
-                    ) : null}
-                  </div>
-                </Row>
-              );
-            })
+      {liftRow ? (
+        <LiftSum
+          picker={
+            <LiftPicker
+              lifts={ctx.lifts.map((l) => ({ key: l.key, name: l.name }))}
+              active={liftRow.key}
+            />
+          }
+          lift={liftStateFrom(liftRow)}
+          week={placement.week}
+          config={phaseEngineConfig(
+            config,
+            ctx.phases.find((phase) => phase.id === placement.phase.id)!,
           )}
-        </RowStack>
+        />
+      ) : (
+        <p className="column pt-7 text-note text-mut">
+          Este plan no tiene básicos con RM, así que no hay pesos que calcular.
+        </p>
+      )}
 
-        <Link
-          href="/ajustes#ajustes-motor"
-          className="mt-3.5 flex min-h-11 items-center gap-2.5 px-6"
+      {liftRow ? (
+        <Section title="Si fallas una serie">
+          <List className="-mt-1">
+            {regressionLadder(config.regressionRule).map((cut, i) => (
+              <Row
+                key={i}
+                title={ORDINALS[i]}
+                sub={
+                  cut === 0
+                    ? "El peso se repite en vez de subir"
+                    : `La RM baja un ${Math.round(cut * 100)}\u00a0%${
+                        i === 2 ? " y toca descarga: 2 series al 70\u00a0%" : ""
+                      }`
+                }
+                value={
+                  liftRow.fail_count === i + 1 ? (
+                    <span className="font-extrabold text-on">Estás aquí</span>
+                  ) : undefined
+                }
+              />
+            ))}
+          </List>
+          <p className="mt-2 text-note text-mut">
+            Es fallo quedarte por debajo de las reps en un básico; los accesorios no
+            cuentan. Si completas todas las series, vuelves a empezar de cero.
+          </p>
+        </Section>
+      ) : null}
+
+      <Section title="Cambios" className="above-nav pt-3">
+        {changes.length > 0 ? (
+          <List className="-mt-1">
+            {changes.slice(0, RECENT).map((e) => (
+              <Change key={e.id} event={e} ofLift />
+            ))}
+          </List>
+        ) : (
+          <p className="pb-2 text-note text-mut">
+            {liftRow ? `${liftRow.name} no ha cambiado todavía.` : "Todavía ninguno."}
+          </p>
+        )}
+        {changes.length > RECENT ? (
+          <Fold title={`${changes.length - RECENT} anteriores`} className="border-t-2 border-line">
+            <List>
+              {changes.slice(RECENT).map((e) => (
+                <Change key={e.id} event={e} ofLift />
+              ))}
+            </List>
+          </Fold>
+        ) : null}
+        {rest?.length ? (
+          <Fold title="Accesorios y plan" className="border-t-2 border-line">
+            <List>
+              {rest.map((e) => (
+                <Change key={e.id} event={e} ofLift={false} />
+              ))}
+            </List>
+          </Fold>
+        ) : null}
+        <Fold
+          title="Cambiar cómo se calcula"
+          sub={`Regla ${RULE_LABEL[config.regressionRule].toLowerCase()}, de ${formatWeight(config.roundingKg)} en ${formatWeight(config.roundingKg)} kg, RIR ${p.target_rir}`}
+          className="border-t-2 border-line"
         >
-          <span className="flex-1 text-[13px] leading-[1.4] font-medium text-mid">
-            Cambiar la regla, el redondeo o los incrementos · Ajustes
-          </span>
-          <ChevronRight aria-hidden size={16} className="flex-none text-faint" />
-        </Link>
+          <EngineForm
+            initial={{
+              regression_rule: p.regression_rule,
+              rounding_kg: Number(p.rounding_kg),
+              inc_lower_kg: Number(p.inc_lower_kg),
+              inc_upper_kg: Number(p.inc_upper_kg),
+              target_rir: p.target_rir,
+              auto_deload: p.auto_deload,
+              sync_rm_after_retest: p.sync_rm_after_retest,
+            }}
+            lifts={{ lower: names("lower"), upper: names("upper") }}
+          />
+        </Fold>
+      </Section>
+    </Screen>
+  );
+}
+
+/** The week's weight and the sum that gives it, straight from the engine. */
+function LiftSum({
+  picker,
+  lift,
+  week,
+  config,
+}: {
+  picker: React.ReactNode;
+  lift: ReturnType<typeof liftStateFrom>;
+  week: number;
+  config: ReturnType<typeof phaseEngineConfig>;
+}) {
+  const b = workingWeight(lift, week, config);
+  const step = `${formatWeight(b.roundingKg)} en ${formatWeight(b.roundingKg)} kg`;
+  const pct = `× ${Math.round(b.waveFactor * 100)} %`;
+
+  const terms: Array<[string, string]> = [["Tu RM", `${formatWeight(b.e1rmKg)} kg`]];
+  if (b.penalty > 0) {
+    terms.push(["Bajada por fallos", `−${Math.round(b.penalty * 100)} %`]);
+  }
+  if (b.cycleBumpKg > 0) {
+    terms.push([
+      b.cycle === 2 ? "1 ciclo completado" : `${b.cycle - 1} ciclos completados`,
+      `+${formatWeight(b.cycleBumpKg)} kg`,
+    ]);
+  }
+  terms.push([
+    config.progressionMode === "fixed_pct"
+      ? "Igual toda la fase"
+      : b.isDeload
+        ? "Semana de descarga"
+        : "Lo que toca esta semana",
+    pct,
+  ]);
+  terms.push([`De ${step}`, `${formatWeight(b.uncappedKg)} kg`]);
+  if (b.isHeld) {
+    terms.push(["Congelado por un fallo", `${formatWeight(b.workingKg)} kg`]);
+  }
+
+  // A hold is a cap: some weeks ask for less and it does not show.
+  const waiting = lift.hold && lift.holdAtKg != null && !b.isHeld;
+
+  return (
+    <Section kind="strength" className="pt-5">
+      {picker}
+      <div className="mt-6 flex items-baseline justify-between gap-2">
+        <h2 className="text-lead whitespace-nowrap">Esta semana</h2>
+        <Figure value={formatWeight(b.workingKg)} unit="kg" className="text-title max-[380px]:text-[52px]" />
       </div>
-    </div>
+      <dl className="mt-3 divide-y-2 divide-line border-t-2 border-line">
+        {terms.map(([label, value]) => (
+          <div key={label} className="flex min-h-11 items-center justify-between gap-3">
+            <dt className="num text-note text-mut">{label}</dt>
+            <dd className="num text-name">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {b.isHeld || waiting ? (
+        <p className="num mt-2 text-note text-mut">
+          {b.isHeld
+            ? "Vuelve a subir cuando completes todas las series con ese peso."
+            : `Por un fallo no pasará de ${formatWeight(lift.holdAtKg!)} kg hasta que completes todas las series con ese peso.`}
+        </p>
+      ) : null}
+    </Section>
   );
 }

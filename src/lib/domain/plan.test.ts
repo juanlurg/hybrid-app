@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_ENGINE_CONFIG } from "@/lib/engine";
 
-import { priorityRank, resolveExercise, type ProgramExerciseRow } from "./plan";
+import {
+  asTrained,
+  priorityRank,
+  resolveExercise,
+  type ProgramExerciseRow,
+  type ResolveOptions,
+} from "./plan";
 
 describe("priorityRank", () => {
   const f2 = "Fuerza A > Fuerza B > Z2 sábado > Fuerza C > Z2 martes";
@@ -28,6 +34,39 @@ describe("priorityRank", () => {
   it("ranks an unnamed day after every step", () => {
     expect(priorityRank(f2, { title: "Movilidad", dayIndex: 3 })).toBe(5);
     expect(priorityRank("", { title: "Fuerza A", dayIndex: 0 })).toBe(0);
+  });
+});
+
+describe("asTrained", () => {
+  const phase = { id: "f1", starts_on: "2026-10-26" };
+  const opts = {
+    phase,
+    week: 2,
+    ctx: {
+      // Monday and Tuesday were swapped after training them.
+      slots: [
+        { id: "a", phase_id: "f1" },
+        { id: "run", phase_id: "f1" },
+        { id: "other", phase_id: "f2" },
+      ],
+      days: [
+        { phase_id: "f1", day_index: 0, slot_id: "run" },
+        { phase_id: "f1", day_index: 1, slot_id: "a" },
+      ],
+    },
+  } as unknown as ResolveOptions;
+  const slotsWith = (slot_id: string | null, scheduled_on = "2026-11-02") =>
+    asTrained(opts, [{ scheduled_on, slot_id }]).days.map((d) => d.slot_id);
+
+  it("keeps a day already trained as it was", () => {
+    expect(slotsWith("a")).toEqual(["a", "a"]);
+  });
+
+  it("leaves the template alone otherwise", () => {
+    expect(slotsWith("run")).toEqual(["run", "a"]);
+    expect(slotsWith("a", "2026-11-09")).toEqual(["run", "a"]);
+    expect(slotsWith(null)).toEqual(["run", "a"]);
+    expect(slotsWith("other")).toEqual(["run", "a"]);
   });
 });
 

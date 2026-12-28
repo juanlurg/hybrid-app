@@ -205,7 +205,7 @@ export async function GET() {
       aiProposals,
     };
 
-    // The staleness stamp behind "última copia hace N días" in Ajustes —
+    // The stamp behind the age of the last copy, and the dot on Tú —
     // only after every read succeeded.
     await supabase
       .from("profiles")

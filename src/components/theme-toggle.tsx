@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
-import { Segmented } from "@/components/ui/legacy-kit";
+import { Segmented } from "@/components/ui/kit";
 import { THEME_COLOR, THEME_KEY, type ThemePref } from "@/lib/theme";
 
 const OPTIONS: Array<{ value: ThemePref; label: string }> = [
@@ -12,7 +12,7 @@ const OPTIONS: Array<{ value: ThemePref; label: string }> = [
 ];
 
 /* The preference lives in localStorage, so it is an external store: the
-   chips read it rather than mirroring it into React state. */
+   control reads it rather than mirroring it into React state. */
 const listeners = new Set<() => void>();
 
 function subscribe(onChange: () => void) {

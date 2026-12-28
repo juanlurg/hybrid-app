@@ -42,14 +42,19 @@ let visited = 0;
  * or raise the number here on purpose, in the diff where a reviewer sees it.
  */
 const BUDGET: Record<string, { taps: number; words: number }> = {
-  "/": { taps: 10, words: 165 },
-  "/semana": { taps: 16, words: 190 },
-  "/progreso": { taps: 10, words: 110 },
-  "/programa": { taps: 12, words: 160 },
-  "/motor": { taps: 10, words: 190 },
-  "/editor": { taps: 18, words: 165 },
-  "/ajustes": { taps: 28, words: 135 },
-  "/movilidad": { taps: 8, words: 60 },
+  // Seven of these are the days, and a row of the day opens its exercise.
+  "/": { taps: 19, words: 145 },
+  "/semana": { taps: 11, words: 75 },
+  "/temporada": { taps: 9, words: 110 },
+  "/editor": { taps: 12, words: 95 },
+  "/tu": { taps: 12, words: 80 },
+  "/tu/gimnasio": { taps: 25, words: 70 },
+  "/tu/pantalla": { taps: 11, words: 60 },
+  "/tu/carrera": { taps: 6, words: 95 },
+  "/tu/pesos": { taps: 7, words: 115 },
+  "/tu/copia": { taps: 3, words: 40 },
+  "/tu/cuenta": { taps: 5, words: 25 },
+  "/movilidad": { taps: 4, words: 30 },
 };
 
 /** Controls and words inside the first viewport, as the thumb meets them. */
@@ -281,7 +286,10 @@ async function visit(page: Page, path: string, viewport: string) {
 }
 
 async function main() {
-  const browser = await chromium.launch();
+  // A Chromium that is already on the machine, where Playwright has none.
+  const browser = await chromium.launch({
+    executablePath: process.env.WALKTHROUGH_CHROMIUM,
+  });
   const email = `walk-${Date.now()}@bloques.test`;
   const password = "correcthorsebatterystaple";
 
@@ -318,8 +326,9 @@ async function main() {
   // phase of every template trains strength on its Monday, so there is
   // always a strength day this week to read, and to train from its screen.
   const monday = startOfWeek(todayIso());
-  const strengthDay = `/fuerza/${monday}`;
-  const runDay = `/carrera/${addDays(monday, 1)}`;
+  const dayPath = (date: string) => (date === todayIso() ? "/" : `/dia/${date}`);
+  const strengthDay = dayPath(monday);
+  const runDay = dayPath(addDays(monday, 1));
 
   console.log("\nOnboarding");
   const stopOnboard = watch(page, "phone /onboarding");
@@ -346,13 +355,18 @@ async function main() {
   const ROUTES = [
     "/",
     "/semana",
-    "/progreso",
-    "/programa",
-    "/motor",
+    "/temporada",
+    "/temporada/sesiones",
     "/editor",
-    "/ajustes",
-    "/movilidad",
     "/generar",
+    "/tu",
+    "/tu/gimnasio",
+    "/tu/pantalla",
+    "/tu/carrera",
+    "/tu/pesos",
+    "/tu/copia",
+    "/tu/cuenta",
+    "/movilidad",
     runDay,
     strengthDay,
     `/extra/${todayIso()}`,
@@ -368,11 +382,11 @@ async function main() {
   console.log("\nSession runner");
   await page.setViewportSize({ width: 412, height: 892 });
   const stopRunner = watch(page, "phone session");
-  // Train it from its own screen: "empezar sesión" on the day itself,
-  // "entrenar esta hoy" on any other day of the week.
+  // Train it from its own screen: "Empezar" on the day itself, "Entrenar
+  // hoy" on any other day of the week.
   await page.goto(`${BASE}${strengthDay}`, { waitUntil: "networkidle" });
   const startButton = page.getByRole("button", {
-    name: /empezar sesión|entrenar esta hoy/i,
+    name: /^empezar|^entrenar hoy/i,
   });
   if ((await startButton.count()) > 0) {
     await Promise.all([

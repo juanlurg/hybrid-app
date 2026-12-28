@@ -530,7 +530,7 @@ export const MCP_TOOLS: McpTool[] = [
         phase: phase.key,
         pending: kept.map((c) => c.title),
         dropped: dropped.map((d) => ({ title: d.op.title, reason: d.reason })),
-        next: "Pendiente en Editor → Refinar con IA: el atleta marca los cambios y los aplica. Las reglas del plan se comprueban otra vez al aplicar.",
+        next: "Pendiente en Temporada → Cambiar la semana: el atleta marca los cambios y los aplica. Las reglas del plan se comprueban otra vez al aplicar.",
       });
     },
   }),

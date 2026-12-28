@@ -3,147 +3,133 @@
 import { Check } from "lucide-react";
 import { useActionState, useState } from "react";
 
+import { Alert, SubmitBar } from "@/components/auth/form-bits";
+import { Field, List, Note, Screen, Section, TopBar } from "@/components/ui/kit";
 import {
   completeOnboarding,
   type OnboardingState,
 } from "@/lib/actions/onboarding";
-import { Alert, Field, SubmitBar } from "@/components/auth/form-bits";
 import { cn } from "@/lib/cn";
+import { formatDayFull, startOfWeek } from "@/lib/domain/calendar";
 
 export interface TemplateOption {
   slug: string;
   name: string;
   goal: string;
-  summary: string;
 }
 
 export function OnboardingForm({
   templates,
-  defaultName,
   defaultStart,
 }: {
   templates: TemplateOption[];
-  defaultName: string;
   defaultStart: string;
 }) {
   const [state, action] = useActionState<OnboardingState, FormData>(
     completeOnboarding,
     {},
   );
-  const [selected, setSelected] = useState(templates[0]?.slug ?? "");
+  // Controlled, because React empties a form once its action returns and an
+  // error here must not cost what was typed.
+  const [plan, setPlan] = useState(templates[0]?.slug ?? "");
+  const [startsOn, setStartsOn] = useState(defaultStart);
+  const [lthr, setLthr] = useState("");
+  const [bodyWeight, setBodyWeight] = useState("");
+  const monday = startsOn ? startOfWeek(startsOn) : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
-      <header className="flex-none px-5 pt-6 pb-2">
-        <div className="mx-auto w-full max-w-xl">
-          <div className="text-[17px] leading-none font-extrabold tracking-[-0.01em]">
-            Bloques
-          </div>
-          <h1 className="mt-5 text-[32px] leading-[1.1] font-extrabold tracking-[-0.02em]">
-            Monta tu temporada
-          </h1>
-          <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
-            Elige el plan de partida y cuándo empieza. Los pesos los calcula
-            el motor, y todo se puede cambiar después.
-          </p>
-        </div>
-      </header>
-
-      <form action={action} className="mx-auto w-full max-w-xl flex-1 px-5 py-7">
-        <input type="hidden" name="template" value={selected} />
-
-        <div className="text-[17px] leading-tight font-extrabold tracking-[-0.01em]">
-          Plan de partida
-        </div>
-        <div className="mt-3 flex flex-col gap-2.5">
-          {templates.map((t) => (
-            <button
-              key={t.slug}
-              type="button"
-              aria-pressed={selected === t.slug}
-              onClick={() => setSelected(t.slug)}
-              className={cn(
-                "rounded-2xl bg-surface px-4 py-4 text-left shadow-card",
-                selected === t.slug &&
-                  "bg-clay-soft shadow-[inset_0_0_0_2px_var(--clay-line)]",
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex-1 text-[15px] leading-[1.25] font-bold">
-                  {t.name}
+    // Its own height, not a share of the body's: a taller page keeps its ground.
+    <Screen className="min-h-dvh flex-none">
+      <TopBar title="Monta tu plan" />
+      <form action={action} className="flex-1 pb-6">
+        {/* Buttons and not radios: the reset after an action unticks a radio
+            and the form would quietly send the other plan. */}
+        <input type="hidden" name="template" value={plan} />
+        <Section title="Qué plan">
+          <List>
+            {templates.map((t) => (
+              <button
+                key={t.slug}
+                type="button"
+                aria-pressed={plan === t.slug}
+                onClick={() => setPlan(t.slug)}
+                className="flex min-h-15 w-full items-center gap-4 py-3 text-left"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-name">{t.name}</span>
+                  <span className="mt-0.5 block text-note text-mut">{t.goal}</span>
                 </span>
                 <span
                   className={cn(
-                    "flex h-6 w-6 flex-none items-center justify-center rounded-full",
-                    selected === t.slug
-                      ? "bg-strength text-on-strength"
-                      : "shadow-[inset_0_0_0_2px_var(--hairline)]",
+                    "flex h-8 w-8 flex-none items-center justify-center rounded-full",
+                    plan === t.slug
+                      ? "bg-cta text-on-cta"
+                      : "inset-ring-2 inset-ring-mut",
                   )}
                 >
-                  {selected === t.slug ? (
-                    <Check aria-hidden size={14} strokeWidth={3} />
+                  {plan === t.slug ? (
+                    <Check aria-hidden size={19} strokeWidth={3.5} />
                   ) : null}
                 </span>
-              </div>
-              <p className="mt-1.5 text-[13px] leading-[1.45] font-medium text-mid">
-                {t.goal}
-              </p>
-            </button>
-          ))}
-        </div>
+              </button>
+            ))}
+          </List>
+        </Section>
 
-        <div className="mt-7 flex flex-col gap-4">
+        <Section title="Cuándo empiezas">
           <Field
-            label="Nombre"
-            name="display_name"
-            defaultValue={defaultName}
-            autoComplete="name"
-          />
-          <Field
-            label="Primer lunes del plan"
+            label="Primera semana"
             name="starts_on"
             type="date"
-            defaultValue={defaultStart}
+            value={startsOn}
+            onChange={(e) => setStartsOn(e.target.value)}
             required
-            hint="El plan se desplaza en bloque; la estructura no cambia."
+            hint={
+              monday
+                ? `Empieza el ${formatDayFull(monday).toLowerCase().replace(",", "")}.`
+                : "Siempre empieza en lunes."
+            }
           />
-          <div className="grid grid-cols-2 gap-3">
+        </Section>
+
+        <Section title="Sobre ti">
+          <div className="flex flex-col gap-5">
             <Field
-              label="LTHR"
+              label="Pulso umbral"
               name="lthr"
               type="number"
+              inputMode="numeric"
               min={100}
               max={230}
-              placeholder="168"
-              hint="Tu pulso umbral. Si no lo sabes, déjalo vacío: el plan trae un test."
+              unit="ppm"
+              value={lthr}
+              onChange={(e) => setLthr(e.target.value)}
+              hint="Si no lo sabes, déjalo vacío. El plan trae una prueba para medirlo."
             />
             <Field
               label="Peso corporal"
               name="body_weight_kg"
               type="text"
               inputMode="decimal"
-              placeholder="80"
-              hint="kg"
+              unit="kg"
+              value={bodyWeight}
+              onChange={(e) => setBodyWeight(e.target.value)}
+              hint="Opcional"
             />
           </div>
-        </div>
+        </Section>
 
-        {state.error ? (
+        <div className="column">
+          <Note title="Los primeros pesos son provisionales">
+            Salen de unas RM orientativas. Pon las tuyas en Tú antes de tu
+            primera sesión de fuerza.
+          </Note>
           <div className="mt-5">
-            <Alert tone="error">{state.error}</Alert>
+            <Alert error={state.error} />
+            <SubmitBar pendingLabel="Montando el plan…">Empezar</SubmitBar>
           </div>
-        ) : null}
-
-        <div className="mt-7">
-          <SubmitBar pendingLabel="Montando el plan…">Empezar</SubmitBar>
         </div>
-
-        <p className="mt-5 text-[12.5px] leading-[1.5] font-medium text-mid">
-          Las RM de partida vienen del plan y son una estimación. Corrígelas en
-          Plan → Tus RM antes de la primera sesión pesada: son lo que el motor
-          usa para calcular cada peso.
-        </p>
       </form>
-    </div>
+    </Screen>
   );
 }

@@ -58,15 +58,16 @@ uppercase, no tracking. Sizes are tokens, and nothing is under 13px.
 | Class | Size | Role |
 |---|---|---|
 | `text-title` | 60 | the name of a day (`Title`) |
-| `text-figure` | 46 | a basic's weight, the minutes of a run |
+| `text-figure` | 46 | a basic's weight in a list |
 | `text-head` | 34 | a section (`Section`) |
 | `text-lead` | 26 | a basic's name, a screen's name in its band |
 | `text-name` | 19 | a row |
 | `text-note` | 16 | the line under it, prose |
 | `text-small` | 14 | captions, axis labels |
 
-The one giant figure of the runner is sized to its box with `fitFontSize`. Put
-`num` on anything numeric.
+A screen whose answer is one number — the weight in the runner, the minutes of a
+run, a dose of mobility — sizes it to its box with `fitFontSize` (`GiantFigure`).
+Put `num` on anything numeric.
 
 ## Layout idioms
 
@@ -111,14 +112,14 @@ belongs to one of them and keeps that tab lit (`PRIMARY.owns` in
 | `/semana` | Hoy | The week unfolded out of the band: seven bands, ‹ › between weeks, "Cambiar la semana" |
 | `/movilidad` | Hoy | The mobility block, guided or as a list; `?activacion=1` is the 5′ before the bar |
 | `/extra/[fecha]` | Hoy | A session outside the plan — what it was, minutes, pulse, RPE, note; edit or delete |
-| `/sesion/[id]` | — | The runner. Set: the weight giant, its plates, − / + on the reps "Hecho" logs, what comes next. Rest: the clock, the RIR question, the next set. Never both |
+| `/sesion/[id]` | — | The runner. Set: the weight giant, its plates, − / + on the reps "Hecho" logs, and always what comes next ("Luego", or "Seguido" without rest) and the exercise after ("Después"). Rest: the clock, the RIR question, the next set. Never both. Under 700px of height the next exercise keeps its name and drops its detail |
 | `/sesion/[id]/resumen` | — | What was lifted, what changes next time and, on a re-test week, the RM that comes out |
 | `/temporada` | Temporada | Weeks to the race, the season drawn, the phases, strength, running, the last sessions, the next season |
 | `/temporada/sesiones` | Temporada | The whole log |
-| `/editor` | Temporada | The week of a phase: swap days, their exercises, the coach's proposals |
-| `/generar` | Temporada | AI program builder — brief in, preview, explicit activation |
+| `/editor?fase=` | Temporada | The week of a phase: tap two days to swap them, the coach's proposals; `&sesion=` is one session's exercises |
+| `/generar` | Temporada | AI program builder — brief in, preview (`?plan=`), explicit activation |
 | `/tu` | Tú | RMs, then the menu below |
-| `/tu/gimnasio`, `/pantalla`, `/carrera`, `/pesos`, `/copia`, `/cuenta` | Tú | One short screen each: equipment, session and theme, pulse and watch, how weights are worked out and every change to them, the backup, the account |
+| `/tu/copia`, `/gimnasio`, `/pantalla`, `/carrera`, `/pesos`, `/cuenta` | Tú | One short screen each: the backup, equipment, session and theme, pulse and watch, how weights are worked out and every change to them, the account |
 
 Older addresses (`/progreso`, `/programa`, `/motor`, `/ajustes`, `/fuerza`,
 `/carrera`) redirect from `next.config.ts`. `scripts/walkthrough.ts` holds each
@@ -184,11 +185,11 @@ travels as a `run_detail` op; `get_sessions` is what shows it.
 4. **Every engine action is undoable and logged** in `engine_events`.
 5. **The calendar rules.** The plan lives on dates; a missed day is lost
    once its week ends — inside the current week any day can be trained
-   early or late from `/fuerza/[fecha]`, and the session fulfils its plan
+   early or late from `/dia/[fecha]`, and the session fulfils its plan
    day (`scheduled_on`; the real timing lives in `started_at`/`completed_at`).
    Training before the season starts files under the real date and marks
    no plan day. Moving the season is a bulk shift (`shift_program`,
-   Ajustes → Zona de peligro): phases move together, logged sessions keep
+   Temporada → Mover el plan de fecha): phases move together, logged sessions keep
    their real dates, the race does not move. What sits outside that
    contract is never owed: a session outside the plan is a `sessions` row
    with no slot (`/extra/[fecha]`, type `cross` for aerobic work that is

@@ -1,7 +1,9 @@
 import "server-only";
 
 import { weekContext, type LoadedAthlete } from "@/lib/data/athlete";
+import { addDays, dateForPhaseDay, type IsoDate } from "@/lib/domain/calendar";
 import {
+  asTrained,
   resolveWeek,
   type PhaseRow,
   type ResolvedDay,
@@ -48,8 +50,8 @@ export async function loadWeek(
   if (!context) return null;
   const { phase, week } = context;
   const { ctx, config, today } = athlete;
-  const days = resolveWeek({ ctx, config, phase, week, absoluteWeek });
-  const dates = days.map((d) => d.date);
+  const monday = dateForPhaseDay({ startsOn: phase.starts_on as IsoDate }, week, 0);
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 
   const supabase = await createClient();
   const [{ data: sessions }, { data: mobility }] = await Promise.all([
@@ -64,6 +66,9 @@ export async function loadWeek(
       .eq("user_id", athlete.userId)
       .in("performed_on", dates),
   ]);
+
+  const opts = { ctx, config, phase, week, absoluteWeek };
+  const days = resolveWeek({ ...opts, ctx: asTrained(opts, sessions ?? []) });
 
   return {
     phase,

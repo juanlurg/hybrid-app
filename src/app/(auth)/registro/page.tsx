@@ -1,30 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
+import { Alert, SubmitBar } from "@/components/auth/form-bits";
+import { Field, linkClass } from "@/components/ui/kit";
 import { signUp, type AuthState } from "@/lib/actions/auth";
-import { Alert, Field, SubmitBar } from "@/components/auth/form-bits";
 
 export default function SignUpPage() {
   const [state, action] = useActionState<AuthState, FormData>(signUp, {});
+  // React empties an uncontrolled form once its action returns.
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
 
   return (
-    <div>
-      <h1 className="text-[34px] leading-[1.1] font-extrabold tracking-[-0.02em]">
-        Crear cuenta
-      </h1>
-      <p className="mt-1.5 text-[14px] leading-[1.45] font-medium text-body">
-        Empiezas con el Plan Maestro y lo haces tuyo desde el primer día.
-      </p>
-
-      <form action={action} className="mt-7 flex flex-col gap-4">
-        <Field label="Nombre" name="display_name" autoComplete="name" />
+    <>
+      <h2 className="text-head">Crear cuenta</h2>
+      <form action={action} className="mt-6 flex flex-col gap-5">
+        <Field
+          label="Nombre"
+          name="display_name"
+          autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
         <Field
           label="Correo"
           name="email"
           type="email"
           autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           required
         />
         <Field
@@ -34,18 +40,14 @@ export default function SignUpPage() {
           autoComplete="new-password"
           minLength={8}
           required
-          hint="Mínimo 8 caracteres."
+          hint="8 caracteres o más"
         />
-        {state.error ? <Alert tone="error">{state.error}</Alert> : null}
-        {state.notice ? <Alert tone="notice">{state.notice}</Alert> : null}
+        <Alert {...state} />
         <SubmitBar pendingLabel="Creando…">Crear cuenta</SubmitBar>
       </form>
-
-      <div className="mt-4">
-        <Link href="/entrar" className="inline-flex min-h-11 items-center text-[14px] font-bold text-clay">
-          Ya tengo cuenta
-        </Link>
-      </div>
-    </div>
+      <Link href="/entrar" className={linkClass("mt-4")}>
+        Ya tengo cuenta
+      </Link>
+    </>
   );
 }

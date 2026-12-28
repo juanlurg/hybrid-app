@@ -1,31 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { HISTORY_KEY } from "@/components/session/history-writer";
+import { LocalSummary } from "@/components/session/runner/local-summary";
 import { SessionRunner } from "@/components/session/session-runner";
-import {
-  Footnote,
-  Row,
-  RowStack,
-  ScreenHeader,
-  StatGrid,
-} from "@/components/ui/legacy-kit";
+import { Screen, TopBar } from "@/components/ui/kit";
 import type { ExerciseHistory } from "@/lib/data/history";
 import {
   liftStateFrom,
   phaseEngineConfig,
   repRangeFor,
   resolveDay,
-  type ResolvedExercise,
 } from "@/lib/domain/plan";
-import { summarise, type ExerciseSummary } from "@/lib/domain/summary";
-import { formatTonnage, setsForWeek, tonnage } from "@/lib/engine";
+import { setsForWeek } from "@/lib/engine";
 import type { LocalSessionState } from "@/lib/offline/local-session";
 import { openOfflineStore } from "@/lib/offline/db";
 import { SNAPSHOT_KEY, validateSnapshot, type AthleteSnapshot } from "@/lib/offline/snapshot";
-import { getLocalSession, pendingOps } from "@/lib/offline/syncer";
-import { cn } from "@/lib/cn";
+import { getLocalSession } from "@/lib/offline/syncer";
 
 type LoadState =
   | { phase: "loading" }
@@ -67,11 +59,13 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
   }, [sessionId]);
 
   if (state.phase === "loading") {
-    return <ShellNote text="Cargando la sesión guardada en este dispositivo…" />;
+    return <ShellNote title="Abriendo la sesión…" />;
   }
   if (state.phase === "missing") {
     return (
-      <ShellNote text="No hay ninguna sesión guardada en este dispositivo con ese identificador. Vuelve con conexión y entra desde Hoy." />
+      <ShellNote title="Esta sesión no está en este móvil">
+        Ábrela con conexión, desde Hoy.
+      </ShellNote>
     );
   }
 
@@ -79,7 +73,11 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
   const { ctx, config } = snapshot;
   const phase = ctx.phases.find((p) => p.id === local.key.phaseId);
   if (!phase) {
-    return <ShellNote text="El plan guardado ya no contiene esta fase. Abre la app con conexión." />;
+    return (
+      <ShellNote title="El plan ha cambiado">
+        Lo guardado en este móvil ya no lo tiene. Abre la app con conexión.
+      </ShellNote>
+    );
   }
 
   const day = resolveDay(
@@ -93,7 +91,7 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
     local.key.dayIndex,
   );
   if (day.exercises.length === 0) {
-    return <ShellNote text="Este día no tiene ejercicios de fuerza en el plan guardado." />;
+    return <ShellNote title="Este día ya no lleva fuerza" />;
   }
 
   if (local.status === "done" || local.status === "partial") {
@@ -141,7 +139,7 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
     <SessionRunner
       sessionId={sessionId}
       sessionKey={local.key}
-      label={`${day.title} · sin conexión`}
+      label={day.title}
       exercises={day.exercises}
       initialLogs={initialLogs}
       initialUndone={local.undoneFailures}
@@ -158,93 +156,15 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
   );
 }
 
-/** The offline stand-in for the resumen: honest numbers, no invention. */
-function LocalSummary({
-  local,
-  exercises,
-}: {
-  local: LocalSessionState;
-  exercises: ResolvedExercise[];
-}) {
-  const [pending, setPending] = useState<number | null>(null);
-  useEffect(() => {
-    void pendingOps().then(setPending);
-  }, []);
-
-  const rowsFor = (ex: ResolvedExercise) =>
-    Object.entries(local.logs)
-      .filter(([k]) => Number(k.split(":")[0]) === ex.position)
-      .map(([, e]) => ({
-        reps: e.timed ? null : e.value,
-        seconds: e.timed ? e.value : null,
-        weight_kg: e.weightKg,
-        missed_range: e.missed,
-      }));
-
-  const summaries: ExerciseSummary[] = exercises.map((ex) =>
-    summarise(ex.id, ex.name, ex.isPrimary, ex.sets, ex.loadMode, rowsFor(ex)),
-  );
-  const doneSets = summaries.reduce((acc, s) => acc + s.doneSets, 0);
-  const totalKg = tonnage(
-    Object.values(local.logs).map((e) => ({
-      weightKg: e.weightKg,
-      reps: e.timed ? 0 : e.value,
-    })),
-  );
-
+/** Nothing to train from: what is missing, and the way out. */
+function ShellNote({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-      <ScreenHeader
-        eyebrow={`${local.status === "done" ? "Sesión completa" : "Sesión parcial"} · sin conexión`}
-        title="Guardada en este móvil"
-        subtitle={
-          pending
-            ? `${pending} apunte(s) pendientes de subir. Se sincronizan solos al volver la red.`
-            : "Todo sincronizado."
-        }
-      />
-
-      <StatGrid
-        items={[
-          { value: doneSets, label: "Series" },
-          { value: formatTonnage(totalKg), label: "Tonelaje" },
-        ]}
-      />
-
-      <RowStack className="mt-1.5">
-        {summaries.map((s) => (
-          <Row key={s.key} className="flex items-baseline gap-2.5">
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate text-[14px] leading-[1.2] font-semibold",
-                s.doneSets === 0 && "text-faint",
-              )}
-            >
-              {s.name}
-            </span>
-            <span className="num text-[11.5px] leading-none text-mid">
-              {s.doneSets}/{s.plannedSets ?? "—"}
-            </span>
-            <span className="num min-w-[62px] text-right text-[13px] leading-none font-semibold">
-              {s.weightLabel}
-            </span>
-          </Row>
-        ))}
-      </RowStack>
-
-      <Footnote>
-        El resumen completo, con lo que diga el motor, aparece al abrir la
-        sesión con conexión.
-      </Footnote>
-    </div>
-  );
-}
-
-function ShellNote({ text }: { text: string }) {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <ScreenHeader eyebrow="Sin conexión" />
-      <p className="px-5 pt-4 text-[13px] leading-[1.5] text-mid">{text}</p>
-    </div>
+    <Screen className="min-h-dvh [--nav:var(--safe-bottom)]">
+      <TopBar title="Sesión" href="/" />
+      <div className="column flex-1 pt-6">
+        <h2 className="text-head">{title}</h2>
+        {children ? <p className="mt-3 text-note text-mut">{children}</p> : null}
+      </div>
+    </Screen>
   );
 }
