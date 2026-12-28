@@ -127,7 +127,7 @@ export function RestView({
         </div>
       </div>
 
-      <div className="mx-auto flex w-full max-w-[600px] flex-none gap-2.5 px-4 pt-1 pb-[calc(16px+var(--safe-bottom))] [@media(max-height:700px)]:pb-[calc(10px+var(--safe-bottom))]">
+      <div className="mx-auto flex w-full max-w-[600px] flex-none gap-2.5 px-[22px] pt-1 pb-[calc(16px+var(--safe-bottom))] [@media(max-height:700px)]:pb-[calc(10px+var(--safe-bottom))]">
         {rest ? (
           <Cta tone="quiet" className="num" onClick={onExtend}>
             +30 s

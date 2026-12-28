@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { HISTORY_KEY } from "@/components/session/history-writer";
 import { LocalSummary } from "@/components/session/runner/local-summary";
 import { SessionRunner } from "@/components/session/session-runner";
-import { Screen, TopBar } from "@/components/ui/kit";
+import { ActionBar, CtaLink, Screen, TopBar } from "@/components/ui/kit";
 import type { ExerciseHistory } from "@/lib/data/history";
 import {
   liftStateFrom,
@@ -63,8 +63,8 @@ export function LocalSessionRunner({ sessionId }: { sessionId: string }) {
   }
   if (state.phase === "missing") {
     return (
-      <ShellNote title="Esta sesión no está en este móvil">
-        Ábrela con conexión, desde Hoy.
+      <ShellNote title="No encontramos esta sesión">
+        Si la empezaste en otro móvil, ábrelo allí con conexión.
       </ShellNote>
     );
   }
@@ -174,6 +174,11 @@ function ShellNote({ title, children }: { title: string; children?: ReactNode })
         <h2 className="text-head">{title}</h2>
         {children ? <p className="mt-3 text-note text-mut">{children}</p> : null}
       </div>
+      {children ? (
+        <ActionBar>
+          <CtaLink href="/">Ir a Hoy</CtaLink>
+        </ActionBar>
+      ) : null}
     </Screen>
   );
 }

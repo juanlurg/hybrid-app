@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 import type { EngineConfig } from "@/lib/engine";
-import type { AthleteContext } from "@/lib/domain/plan";
+import type { AthleteContext, TrainedOn } from "@/lib/domain/plan";
 import { openOfflineStore, wipeOfflineData } from "@/lib/offline/db";
 import {
   buildSnapshot,
@@ -24,11 +24,13 @@ export function SnapshotWriter({
   ctx,
   config,
   seasonWeeks,
+  lived,
 }: {
   userId: string;
   ctx: AthleteContext;
   config: EngineConfig;
   seasonWeeks: number;
+  lived: TrainedOn[];
 }) {
   useEffect(() => {
     attachSyncTriggers();
@@ -42,7 +44,7 @@ export function SnapshotWriter({
         if (stored && stored.userId !== userId) {
           await wipeOfflineData(store);
         }
-        const revision = snapshotRevision({ ctx, config });
+        const revision = snapshotRevision({ ctx, config, lived });
         if (stored?.userId === userId && stored.revision === revision) return;
         await store.put(
           "snapshot",
@@ -52,6 +54,7 @@ export function SnapshotWriter({
             ctx,
             config,
             seasonWeeks,
+            lived,
             savedAt: new Date().toISOString(),
           }),
         );
@@ -59,7 +62,7 @@ export function SnapshotWriter({
         // Private-mode Safari without IndexedDB: the app still works online.
       }
     })();
-  }, [userId, ctx, config, seasonWeeks]);
+  }, [userId, ctx, config, seasonWeeks, lived]);
 
   return null;
 }

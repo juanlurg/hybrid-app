@@ -42,11 +42,11 @@ export function RunnerBand({
           {exercises.map((e) => (
             <span
               key={e.id}
-              className="h-2 overflow-hidden rounded-full bg-well"
+              className="relative h-2 before:absolute before:inset-x-0 before:top-[2.5px] before:h-[3px] before:rounded-full before:bg-mut"
               style={{ flex: e.sets }}
             >
               <span
-                className="block h-full rounded-full bg-strength transition-[width] duration-200"
+                className="relative block h-full rounded-full bg-strength transition-[width] duration-200"
                 style={{ width: `${(countDone(logs, e) / e.sets) * 100}%` }}
               />
             </span>

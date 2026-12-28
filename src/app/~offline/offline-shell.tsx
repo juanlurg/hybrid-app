@@ -29,6 +29,7 @@ import {
   todayIso,
 } from "@/lib/domain/calendar";
 import {
+  asTrained,
   groupSupersets,
   phaseSpans,
   resolveDay,
@@ -90,19 +91,20 @@ export function OfflineShell() {
         const phase = placement
           ? (ctx.phases.find((p) => p.id === placement.phase.id) ?? null)
           : null;
-        const today =
-          placement && phase
-            ? resolveDay(
-                {
-                  ctx,
-                  config,
-                  phase,
-                  week: placement.week,
-                  absoluteWeek: placement.absoluteWeek,
-                },
-                placement.dayIndex,
-              )
-            : null;
+        const opts = placement &&
+          phase && {
+            ctx,
+            config,
+            phase,
+            week: placement.week,
+            absoluteWeek: placement.absoluteWeek,
+          };
+        const today = opts
+          ? resolveDay(
+              { ...opts, ctx: asTrained(opts, snapshot.lived ?? []) },
+              placement.dayIndex,
+            )
+          : null;
 
         // Resume only a session from today (±1 day for a workout that
         // crossed midnight) — an abandoned one from weeks ago must not

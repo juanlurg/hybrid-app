@@ -46,6 +46,7 @@ export async function DayExtras({ athlete, view, item, outOfSeason }: DayProps) 
       date: athlete.today,
       title: s.title,
       durationSeconds: s.duration_seconds,
+      planned: false,
     }));
   }
   if (extras.length === 0) return null;
@@ -57,7 +58,7 @@ export async function DayExtras({ athlete, view, item, outOfSeason }: DayProps) 
           lead={<Check aria-hidden size={20} strokeWidth={3.5} className="flex-none" />}
           title={x.title}
           value={x.durationSeconds ? `${Math.round(x.durationSeconds / 60)}′` : null}
-          href={`/extra/${x.date}?id=${x.id}`}
+          href={x.planned ? undefined : `/extra/${x.date}?id=${x.id}`}
           className="min-h-12"
         />
       ))}

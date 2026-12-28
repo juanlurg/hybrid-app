@@ -81,7 +81,15 @@ async function liftedLines(
       name: sets[0].exercise_name,
       sets: sets.map((s) => s.reps ?? s.seconds ?? "–").join(" ") + (timed ? "″" : ""),
       weightKg,
-      weightLabel: weightLabelFor(row?.load_mode ?? "fixed", weightKg),
+      weightLabel: weightLabelFor(
+        // Swapped since: the row's own load mode is the new exercise's.
+        row?.name === sets[0].exercise_name
+          ? row.load_mode
+          : weightKg == null
+            ? "bodyweight"
+            : "fixed",
+        weightKg,
+      ),
       isPrimary: row?.is_primary ?? false,
       supersetGroup: row?.superset_group ?? null,
       exercise: day.exercises.find((e) => e.id === row?.id) ?? null,

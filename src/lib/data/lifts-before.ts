@@ -1,8 +1,10 @@
 import "server-only";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import { liftStateFrom, type LiftRow } from "@/lib/domain/plan";
 import { parsePreviousLiftState, preSessionLiftState } from "@/lib/engine/replay";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Database, Tables } from "@/lib/supabase/database.types";
 
 /** The events of a session, as far as rewinding its lifts needs them. */
 export type SessionEvent = Pick<
@@ -45,4 +47,26 @@ export function liftsBefore(lifts: LiftRow[], events: SessionEvent[]): LiftRow[]
       hold_at_kg: lift.holdAtKg,
     };
   });
+}
+
+/**
+ * True once something after this session changed the lift's freeze or its
+ * misses. From then on a correction rewrites its sets and nothing else: the
+ * lift answers to what came last, not to what was corrected last.
+ */
+export async function liftMovedOn(
+  supabase: SupabaseClient<Database>,
+  liftId: string,
+  session: Pick<Tables<"sessions">, "id" | "completed_at">,
+): Promise<boolean> {
+  if (!session.completed_at) return false;
+  const { count } = await supabase
+    .from("engine_events")
+    .select("id", { count: "exact", head: true })
+    .eq("lift_id", liftId)
+    .in("kind", ["fail_hold", "fail_penalty", "clean_reset", "rm_retest"])
+    .is("reverted_at", null)
+    .or(`session_id.is.null,session_id.neq.${session.id}`)
+    .gt("created_at", session.completed_at);
+  return (count ?? 0) > 0;
 }

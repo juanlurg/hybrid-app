@@ -4,7 +4,7 @@ import { CloseSession } from "@/components/session/close-session";
 import { LocalSessionRunner } from "@/components/session/local-session-runner";
 import { requireAthlete } from "@/lib/data/athlete";
 import { loadExerciseHistory } from "@/lib/data/history";
-import { liftsBefore } from "@/lib/data/lifts-before";
+import { liftMovedOn, liftsBefore } from "@/lib/data/lifts-before";
 import {
   liftStateFrom,
   phaseEngineConfig,
@@ -105,12 +105,35 @@ export default async function SessionPage({
 
   if (day.exercises.length === 0) return stranded();
 
+  // The plan may have moved on since these sets were logged. They keep their
+  // place, which is their key, and the exercise they were lifted with.
+  const taken = new Set((logs ?? []).map((l) => l.position));
+  let free = Math.max(...taken, ...day.exercises.map((e) => e.position));
+  const swapped = new Set<string>();
+  const exercises = day.exercises.map((e) => {
+    const logged = logs?.find((l) => l.program_exercise_id === e.id);
+    if (!logged) return taken.has(e.position) ? { ...e, position: ++free } : e;
+    if (logged.exercise_name === e.name) return { ...e, position: logged.position };
+    swapped.add(e.id);
+    return {
+      ...e,
+      position: logged.position,
+      name: logged.exercise_name,
+      loadMode: logged.weight_kg == null ? ("bodyweight" as const) : ("fixed" as const),
+      weightKg: logged.weight_kg == null ? null : Number(logged.weight_kg),
+      equipment: null,
+      plates: null,
+      notes: "",
+      gif: null,
+    };
+  });
+
   const history = await loadExerciseHistory(
     supabase,
     athlete.userId,
     athlete.ctx.exercises,
-    day.exercises.map((e) => e.id),
-    id,
+    exercises.flatMap((e) => (swapped.has(e.id) ? [] : [e.id])),
+    { id, date: session.started_at?.slice(0, 10) ?? session.scheduled_on },
   );
 
   /* ── what the client engine needs to run the fold locally ──── */
@@ -129,8 +152,15 @@ export default async function SessionPage({
     const m = e.dedup_key.match(/:fail:(\d+):(\d+)$/);
     if (m) initialUndone.push({ position: +m[1], setIndex: +m[2] });
   }
-  const basics = primaryRows.map((row) => ({
-    lift: liftOf.get(row.lift_key!) ?? null,
+  const movedOn = await Promise.all(
+    primaryRows.map((row) => {
+      const lift = ctx.lifts.find((l) => l.key === row.lift_key);
+      return lift ? liftMovedOn(supabase, lift.id, session) : false;
+    }),
+  );
+  const basics = primaryRows.map((row, i) => ({
+    // Null folds nothing: a miss corrected now changes no weight.
+    lift: movedOn[i] ? null : (liftOf.get(row.lift_key!) ?? null),
     primary: {
       programExerciseId: row.id,
       liftKey: row.lift_key!,
@@ -146,12 +176,7 @@ export default async function SessionPage({
       correcting={closed}
       savedNote={session.notes ?? ""}
       label={day.title}
-      // A row swapped since then still goes by what was lifted.
-      exercises={day.exercises.map((e) => ({
-        ...e,
-        name:
-          logs?.find((l) => l.program_exercise_id === e.id)?.exercise_name ?? e.name,
-      }))}
+      exercises={exercises}
       initialLogs={(logs ?? []).map((l) => ({
         programExerciseId: l.program_exercise_id,
         setIndex: l.set_index,

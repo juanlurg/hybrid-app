@@ -210,6 +210,8 @@ travels as a `run_detail` op; `get_sessions` is what shows it.
 7. **One write path for the session.** The runner writes to the local
    queue (IndexedDB) and `/api/sync` replays the engine idempotently
    (`engine_events.dedup_key`). No per-set server actions — ever again.
+   Correcting a closed session rewrites its sets: a freeze or an RM that
+   came after it stands, and a set stays with the exercise it was lifted with.
 8. **The export is the backup.** Free tier, no snapshots: the JSON from
    Tú → Copia de seguridad is the only copy of the only irreplaceable thing.
    `scripts/restore.ts` replays it into a fresh project (catalogue ids

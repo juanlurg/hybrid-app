@@ -149,7 +149,7 @@ export function CorrectSet({
         onPick={(rir) => setDraft({ ...draft, rir: draft.rir === rir ? null : rir })}
         className="pt-2.5"
       />
-      <div className="-mx-1.5 flex gap-2.5 pt-6">
+      <div className="flex gap-2.5 pt-6">
         <Cta tone="quiet" className="text-alert" onClick={onDelete}>
           Borrar
         </Cta>
@@ -279,7 +279,7 @@ export function LeaveSession({
         placeholder="Por qué, si quieres: sin tiempo, molestia…"
         rows={2}
       />
-      <div className="-mx-1.5 flex pt-4">
+      <div className="flex pt-4">
         <Cta disabled={pending} onClick={onFinish}>
           {pending ? "Guardando…" : "Terminar sesión"}
         </Cta>

@@ -18,6 +18,7 @@ const snap = () =>
     ctx,
     config: DEFAULT_ENGINE_CONFIG,
     seasonWeeks: 39,
+    lived: [],
     savedAt: "2026-09-14T08:00:00Z",
   });
 

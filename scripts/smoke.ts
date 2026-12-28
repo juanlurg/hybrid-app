@@ -852,6 +852,90 @@ async function main() {
       JSON.stringify(militarFixed),
     );
 
+    // The RM is the athlete's: a miss flushed after changing it leaves it.
+    const militar = { user_id: a.id, key: "militar" };
+    const militarRm = Number(militarFixed!.e1rm_kg);
+    await torsoFlush(repFloor - 1);
+    await a.client.from("lifts").update({ e1rm_kg: militarRm + 10 }).match(militar);
+    await torsoFlush(repFloor + 1);
+    const rmKept = await liftState("militar");
+    check(
+      "a correction releases the hold and keeps the RM set since",
+      Number(rmKept?.e1rm_kg) === militarRm + 10 && rmKept?.hold === false,
+      JSON.stringify(rmKept),
+    );
+    await a.client.from("lifts").update({ e1rm_kg: militarRm }).match(militar);
+
+    // Closed, and a later session froze the lift: correcting this one
+    // rewrites its sets and leaves the freeze to the one that earned it.
+    const { data: closedRow } = await a.client
+      .from("sessions")
+      .select("completed_at, status")
+      .eq("id", localId)
+      .single();
+    await a.client
+      .from("sessions")
+      .update({ completed_at: new Date(Date.now() - 3_600_000).toISOString() })
+      .eq("id", localId);
+    const { data: militarLift } = await a.client
+      .from("lifts")
+      .update({ fail_count: 1, hold: true, hold_at_kg: 47.5 })
+      .match(militar)
+      .select("id")
+      .single();
+    const { data: laterMiss } = await a.client
+      .from("engine_events")
+      .insert({
+        user_id: a.id,
+        lift_id: militarLift!.id,
+        kind: "fail_hold",
+        title: "smoke",
+      })
+      .select("id")
+      .single();
+    const frozenLater = JSON.stringify(await liftState("militar"));
+    await torsoFlush(repFloor + 2);
+    const afterClean = JSON.stringify(await liftState("militar"));
+    await torsoFlush(repFloor - 1);
+    check(
+      "correcting an old session leaves a later freeze alone",
+      Boolean(laterMiss) &&
+        afterClean === frozenLater &&
+        JSON.stringify(await liftState("militar")) === frozenLater,
+      `${frozenLater} → ${afterClean} → ${JSON.stringify(await liftState("militar"))}`,
+    );
+    await a.client.from("engine_events").delete().eq("id", laterMiss!.id);
+    await a.client
+      .from("lifts")
+      .update({ fail_count: 0, hold: false, hold_at_kg: null })
+      .match(militar);
+    await torsoFlush(repFloor + 1);
+
+    // Whole when it was closed, whatever the plan asks for since; only a
+    // set taken out makes it partial.
+    const statusNow = async () =>
+      (await a.client.from("sessions").select("status").eq("id", localId).single())
+        .data?.status;
+    await a.client.from("sessions").update({ status: "done" }).eq("id", localId);
+    const finish = { finishedAt: `${scheduledOn}T19:20:00.000Z` };
+    const closing = { key: null, startedAt: null, finish, opKeys: [`${localId}:finish`] };
+    await postSync(envelope({ ...closing, sets: [torsoSet(repFloor + 2)] }));
+    const stillWhole = await statusNow();
+    await postSync(
+      envelope({
+        ...closing,
+        sets: [],
+        unlogs: [{ position: torso!.position, setIndex: 0 }],
+      }),
+    );
+    check(
+      "a whole session stays whole until a set is taken out",
+      stillWhole === "done" && (await statusNow()) === "partial",
+      `${stillWhole} → ${await statusNow()}`,
+    );
+    await a.client.from("sessions").update(closedRow!).eq("id", localId);
+    await torsoFlush(repFloor + 1);
+
     // A session outside the plan: its own row, no slot behind it.
     const extraId = crypto.randomUUID();
     const extraOn = todayIso();

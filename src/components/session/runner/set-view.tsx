@@ -160,7 +160,7 @@ export function SetView({
                 className={cn(
                   slot,
                   "text-note font-bold",
-                  current ? "inset-ring-3 inset-ring-fig" : "bg-well",
+                  current ? "inset-ring-3 inset-ring-fig" : "inset-ring-2 inset-ring-mut",
                 )}
               >
                 {current ? (exercise.sets > 4 ? i + 1 : `Serie ${i + 1}`) : null}

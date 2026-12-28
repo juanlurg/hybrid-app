@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { loadAthlete } from "@/lib/data/athlete";
+import { liftMovedOn } from "@/lib/data/lifts-before";
 import { createClient, getUser } from "@/lib/supabase/server";
 import {
   formatWeight,
@@ -29,9 +30,9 @@ import type { SyncResponse, SyncSessionResult } from "@/lib/offline/queue";
 
 export const dynamic = "force-dynamic";
 
+/** All a miss or a clean session moves. The RM is the athlete's. */
 function persistLift(lift: LiftState) {
   return {
-    e1rm_kg: lift.e1rmKg,
     penalty: lift.penalty,
     fail_count: lift.failCount,
     hold: lift.hold,
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
       if (env.key) {
         const { data } = await supabase
           .from("sessions")
-          .select("id, status, started_at, phase_id, slot_id, week, scheduled_on")
+          .select("id, status, started_at, completed_at, phase_id, slot_id, week, scheduled_on")
           .eq("user_id", athlete.userId)
           .eq("scheduled_on", env.key.scheduledOn)
           .eq("slot_id", env.key.slotId)
@@ -128,7 +129,7 @@ export async function POST(request: Request) {
       if (!session) {
         const { data } = await supabase
           .from("sessions")
-          .select("id, status, started_at, phase_id, slot_id, week, scheduled_on")
+          .select("id, status, started_at, completed_at, phase_id, slot_id, week, scheduled_on")
           .eq("user_id", athlete.userId)
           .eq("id", env.localSessionId)
           .maybeSingle();
@@ -163,7 +164,7 @@ export async function POST(request: Request) {
             status: "in_progress",
             started_at: env.startedAt,
           })
-          .select("id, status, started_at, phase_id, slot_id, week, scheduled_on")
+          .select("id, status, started_at, completed_at, phase_id, slot_id, week, scheduled_on")
           .single();
         if (error) throw new Error(error.message);
         session = inserted;
@@ -208,13 +209,27 @@ export async function POST(request: Request) {
       // stale-event reverter cleans up any fail event whose source set
       // is gone — the engine needs no unlog concept of its own.
       if (env.unlogs.length) {
+        let gone = 0;
         for (const u of env.unlogs) {
-          const { error } = await supabase.from("set_logs").delete().match({
-            session_id: sessionId,
-            position: u.position,
-            set_index: u.setIndex,
-          });
+          const { error, count } = await supabase
+            .from("set_logs")
+            .delete({ count: "exact" })
+            .match({
+              session_id: sessionId,
+              position: u.position,
+              set_index: u.setIndex,
+            });
           if (error) throw new Error(error.message);
+          gone += count ?? 0;
+        }
+        // The one way a session that was whole stops being so.
+        if (gone > 0 && session.status === "done") {
+          const { error } = await supabase
+            .from("sessions")
+            .update({ status: "partial" })
+            .eq("id", sessionId);
+          if (error) throw new Error(error.message);
+          session.status = "partial";
         }
       }
 
@@ -306,6 +321,7 @@ export async function POST(request: Request) {
       for (const primaryRow of primaryRows) {
         const liftRow = ctx.lifts.find((l) => l.key === primaryRow.lift_key);
         if (!liftRow) continue;
+        if (await liftMovedOn(supabase, liftRow.id, session)) continue;
         const { data: priorEvents } = await supabase
           .from("engine_events")
           .select("dedup_key, created_at, reverted_at, kind, payload")
@@ -328,15 +344,18 @@ export async function POST(request: Request) {
         const legacy = failEvents.some((e) => !e.dedup_key);
 
         if (!legacy) {
-          const pre = preSessionLiftState(
-            liftStateFrom(liftRow),
-            [...failEvents, ...cleanEvents].map((e) => ({
-              createdAt: e.created_at,
-              previous: parsePreviousLiftState(
-                (e.payload as { previous?: unknown } | null)?.previous,
-              ),
-            })),
-          );
+          const pre = {
+            ...preSessionLiftState(
+              liftStateFrom(liftRow),
+              [...failEvents, ...cleanEvents].map((e) => ({
+                createdAt: e.created_at,
+                previous: parsePreviousLiftState(
+                  (e.payload as { previous?: unknown } | null)?.previous,
+                ),
+              })),
+            ),
+            e1rmKg: Number(liftRow.e1rm_kg),
+          };
 
           // Failures the ATHLETE undid stay undone. A stale revert (the
           // system healing after an unlog/correction) is not an undo: if
@@ -483,9 +502,14 @@ export async function POST(request: Request) {
           }
 
           const touched =
-            replay.events.some((e) => !e.undone) ||
-            env.undoneFailures.some(
-              (u) => u.position === primaryRow.position,
+            replay.events.some(
+              (e) =>
+                !e.undone ||
+                env.undoneFailures.some(
+                  (u) =>
+                    u.position === e.sourceSet.position &&
+                    u.setIndex === e.sourceSet.setIndex,
+                ),
             ) ||
             staleReverted > 0 ||
             cleanStaleReverted > 0 ||
@@ -546,7 +570,11 @@ export async function POST(request: Request) {
           0,
         );
         const doneSets = (dbLogs ?? []).length;
-        status = plannedSets > 0 && doneSets < plannedSets ? "partial" : "done";
+        // A session that was whole stays so when the plan grows after it.
+        status =
+          session.status !== "done" && plannedSets > 0 && doneSets < plannedSets
+            ? "partial"
+            : "done";
 
         const startedMs = session.started_at ?? env.startedAt;
         const duration =

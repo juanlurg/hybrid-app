@@ -52,7 +52,7 @@ export function FinishView({
           Corregir otra serie
         </button>
       </div>
-      <div className="mx-auto flex w-full max-w-[600px] flex-none px-4 pt-2 pb-[calc(16px+var(--safe-bottom))] [@media(max-height:700px)]:pb-[calc(10px+var(--safe-bottom))]">
+      <div className="mx-auto flex w-full max-w-[600px] flex-none px-[22px] pt-2 pb-[calc(16px+var(--safe-bottom))] [@media(max-height:700px)]:pb-[calc(10px+var(--safe-bottom))]">
         <Cta
           disabled={pending}
           onClick={onFinish}

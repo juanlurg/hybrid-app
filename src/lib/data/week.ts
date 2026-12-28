@@ -31,6 +31,8 @@ export interface ExtraSession {
   date: string;
   title: string;
   durationSeconds: number | null;
+  /** A run of the plan logged on a day that turned out to be rest. */
+  planned: boolean;
 }
 
 export interface WeekView {
@@ -118,12 +120,18 @@ export async function loadWeek(
       return { day, session, state, isToday: day.date === today };
     }),
     extras: (sessions ?? [])
-      .filter((s) => s.slot_id == null)
+      .filter(
+        (s) =>
+          s.slot_id == null ||
+          ((s.status === "done" || s.status === "partial") &&
+            !days.some((d) => d.date === s.scheduled_on && d.slot?.id === s.slot_id)),
+      )
       .map((s) => ({
         id: s.id,
         date: s.scheduled_on,
         title: s.title,
         durationSeconds: s.duration_seconds,
+        planned: s.slot_id != null,
       })),
   };
 }
