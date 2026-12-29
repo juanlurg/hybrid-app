@@ -45,7 +45,8 @@ const BUDGET: Record<string, { taps: number; words: number }> = {
   // Seven of these are the days, and a row of the day opens its exercise.
   "/": { taps: 19, words: 145 },
   "/semana": { taps: 11, words: 75 },
-  "/temporada": { taps: 9, words: 110 },
+  // Up to six weeks of dates, each one opening its day.
+  "/temporada": { taps: 48, words: 150 },
   "/editor": { taps: 15, words: 95 },
   "/tu": { taps: 12, words: 80 },
   "/tu/gimnasio": { taps: 25, words: 70 },

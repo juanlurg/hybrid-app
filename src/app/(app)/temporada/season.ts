@@ -3,13 +3,14 @@ import {
   addDays,
   dateForPhaseDay,
   daysBetween,
+  formatMonth,
   type IsoDate,
 } from "@/lib/domain/calendar";
 import {
   asTrained,
   resolveWeek,
-  type PhaseRow,
   type ResolvedDay,
+  type SessionGroup,
   type SessionRow,
 } from "@/lib/domain/plan";
 
@@ -22,10 +23,6 @@ export interface SeasonMark {
 }
 
 export interface SeasonWeek {
-  absoluteWeek: number;
-  phase: PhaseRow;
-  /** Inside the phase. */
-  week: number;
   startsOn: IsoDate;
   marks: SeasonMark[];
 }
@@ -69,9 +66,6 @@ export function seasonByWeek(
         });
       }
       weeks.push({
-        absoluteWeek,
-        phase,
-        week,
         startsOn: dateForPhaseDay(
           { startsOn: phase.starts_on as IsoDate },
           week,
@@ -82,6 +76,48 @@ export function seasonByWeek(
     }
   }
   return weeks;
+}
+
+export interface CalendarMonth {
+  /** "2026-12", what the address says. */
+  key: string;
+  name: string;
+  /** Whole weeks, Monday first. */
+  days: {
+    date: IsoDate;
+    session: { title: string; group: SessionGroup; state: MarkState } | null;
+  }[];
+}
+
+/**
+ * The season by months, each in whole weeks: a week between two months is in
+ * both, so the first of a month is always found under its name.
+ */
+export function seasonByMonth(weeks: SeasonWeek[]): CalendarMonth[] {
+  const months = new Map<string, CalendarMonth>();
+  for (const { startsOn, marks } of weeks) {
+    const markOn = new Map(marks.map((m) => [m.day.date, m]));
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(startsOn, i);
+      const mark = markOn.get(date);
+      return {
+        date,
+        session: mark
+          ? { title: mark.day.title, group: mark.day.group, state: mark.state }
+          : null,
+      };
+    });
+    for (const key of new Set(days.map((d) => d.date.slice(0, 7)))) {
+      const month = months.get(key) ?? {
+        key,
+        name: formatMonth(`${key}-01`),
+        days: [],
+      };
+      month.days.push(...days);
+      months.set(key, month);
+    }
+  }
+  return [...months.values()];
 }
 
 /**

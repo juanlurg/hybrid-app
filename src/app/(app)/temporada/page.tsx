@@ -9,36 +9,32 @@ import {
   Section,
   TopBar,
 } from "@/components/ui/kit";
-import { SheetButton } from "@/components/ui/sheet";
 import { hasGeminiKey } from "@/lib/ai/gemini";
 import { requireAthlete } from "@/lib/data/athlete";
-import {
-  addDays,
-  formatDayShort,
-  placeDate,
-  type IsoDate,
-} from "@/lib/domain/calendar";
+import { placeDate, type IsoDate } from "@/lib/domain/calendar";
 import { groupOf, phaseSpans } from "@/lib/domain/plan";
 import { createClient } from "@/lib/supabase/server";
 
+import { SeasonCalendar } from "./calendar";
 import { loadLiftProgress } from "./lifts";
 import { loadLog } from "./log";
-import { Mark, MarksKey, marksLabel, SeasonChart } from "./marks";
 import { PhasesSection } from "./phases";
 import { PlanTools } from "./plan-tools";
 import { RunSection, type LoggedRun } from "./run-section";
-import { adherence, headlineFor, seasonByWeek, sessionKey } from "./season";
+import {
+  adherence,
+  headlineFor,
+  seasonByMonth,
+  seasonByWeek,
+  sessionKey,
+} from "./season";
 import { SessionRows } from "./session-rows";
 import { StrengthSection } from "./strength-section";
-
-/** "28 dic – 3 ene" */
-const weekRange = (startsOn: IsoDate) =>
-  `${formatDayShort(startsOn)} – ${formatDayShort(addDays(startsOn, 6))}`;
 
 /** Temporada: how it is going and what is coming, in one page. */
 export default async function TemporadaPage() {
   const athlete = await requireAthlete();
-  const { ctx, config, placement, today, userId, seasonWeeks } = athlete;
+  const { ctx, config, placement, today, userId } = athlete;
   const { program, phases } = ctx;
   const spans = phaseSpans(phases);
   const startsOn = spans[0].startsOn;
@@ -133,28 +129,13 @@ export default async function TemporadaPage() {
     w.marks.some((m) => m.day.group === "run"),
   );
 
-  const chart = (
-    <SeasonChart
-      weeks={weeks}
-      current={current}
-      endsOn={program.race_on ?? addDays(startsOn, seasonWeeks * 7 - 1)}
-    />
-  );
-  const spoken = marksLabel(weeks.flatMap((w) => w.marks.map((m) => m.state)));
-
   return (
     <Screen>
       <TopBar title="Temporada" />
 
       <Section className="k-ink pt-2">
         <p className="flex items-end gap-4">
-          <span
-            className={
-              headline.figure.length > 2
-                ? "text-[min(112px,30vw)] leading-[0.8] font-extrabold tracking-[-0.055em]"
-                : "-ml-1 text-[min(160px,41vw)] leading-[0.8] font-extrabold tracking-[-0.055em]"
-            }
-          >
+          <span className="-ml-1 text-[min(112px,30vw)] leading-[0.8] font-extrabold tracking-[-0.055em]">
             {headline.figure}
           </span>
           <span className="min-w-0 text-[22px] leading-[1.1] font-bold text-balance">
@@ -162,54 +143,13 @@ export default async function TemporadaPage() {
           </span>
         </p>
 
-        <div className="mt-9">
-          {livedWeeks.length > 0 ? (
-            <SheetButton
-              aria-label={`La temporada, semana a semana: ${spoken}`}
-              title="Semana a semana"
-              className="block w-full text-left"
-              label={chart}
-            >
-              <List>
-                {[...livedWeeks].reverse().map((w) => (
-                  <Row
-                    key={w.absoluteWeek}
-                    title={weekRange(w.startsOn)}
-                    sub={
-                      <>
-                        {w.phase.name}, semana {w.week}
-                        <span className="sr-only">
-                          : {marksLabel(w.marks.map((m) => m.state))}
-                        </span>
-                      </>
-                    }
-                    value={
-                      <span className="flex gap-1">
-                        {w.marks.map((m) => (
-                          <Mark
-                            key={m.day.date}
-                            group={m.day.group}
-                            state={m.state}
-                            className="h-6 w-3"
-                          />
-                        ))}
-                      </span>
-                    }
-                    href={`/semana?semana=${w.absoluteWeek}`}
-                  />
-                ))}
-              </List>
-            </SheetButton>
-          ) : (
-            <div
-              role="img"
-              aria-label={`La temporada, semana a semana: ${spoken}`}
-            >
-              {chart}
-            </div>
-          )}
+        <div className="mt-7">
+          <SeasonCalendar
+            months={seasonByMonth(weeks)}
+            current={placement.date.slice(0, 7)}
+            today={today}
+          />
         </div>
-        <MarksKey />
 
         {done == null ? null : (
           <p className="mt-6 flex items-center gap-3.5 border-t-2 border-line pt-5">
