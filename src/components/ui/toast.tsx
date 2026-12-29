@@ -26,7 +26,7 @@ export function Toast({
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--nav)+88px)] z-40 mx-auto max-w-[568px] md:left-[232px]"
+      className="pointer-events-none fixed inset-x-4 border-0 bottom-[calc(var(--nav)+88px)] z-40 mx-auto max-w-[568px] md:left-[232px]"
     >
       {message ? (
         <div className="animate-rise pointer-events-auto flex min-h-14 items-center justify-between gap-3 rounded-lg bg-on py-1.5 pr-2 pl-[18px] text-note font-bold text-field">
