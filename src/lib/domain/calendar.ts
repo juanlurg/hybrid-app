@@ -112,6 +112,12 @@ export function formatDayFull(iso: IsoDate): string {
   return `${WEEKDAY_NAMES[dayIndexOf(iso)]}, ${d.getDate()} de ${MONTH_NAMES[d.getMonth()]}`;
 }
 
+/** "Octubre" */
+export function formatMonth(iso: IsoDate): string {
+  const name = MONTH_NAMES[parseIsoDate(iso).getMonth()];
+  return name[0].toUpperCase() + name.slice(1);
+}
+
 /** "14 oct" */
 export function formatDayShort(iso: IsoDate): string {
   const d = parseIsoDate(iso);

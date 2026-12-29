@@ -53,7 +53,8 @@ runner's action panel, the rest clock); it goes on a child, never beside a
 a sheet. On paper, a kind of day is a mark in its hue: `accentFor(group)`, or
 `bg-strength` / `bg-run` / `bg-mobility` / `bg-rest`. State is shape, not
 colour: done is solid with a check, partial is half, missed or skipped is an
-outline. Text holds 4.5:1 on every field in both themes.
+outline. Under a date (`SeasonCalendar`) partial is the hue at 40 %, so the
+number reads, and missed is dashed with a cross. Text holds 4.5:1 on every field in both themes.
 
 ## Type
 
@@ -120,7 +121,7 @@ belongs to one of them and keeps that tab lit (`PRIMARY.owns` in
 | `/extra/[fecha]` | Hoy | A session outside the plan — what it was, minutes, pulse, RPE, note; edit or delete |
 | `/sesion/[id]` | — | The runner. Set: the weight giant, its plates, − / + on the reps "Hecho" logs, and always what comes next ("Luego", or "Seguido" without rest) and the exercise after ("Después"). Rest: the clock, the RIR question, the next set. Never both. Under 700px of height the next exercise keeps its name and drops its detail. Left with nothing logged, the day goes back to planned; `?corregir=1` opens a closed session on its list; one whose plan is gone can only be closed |
 | `/sesion/[id]/resumen` | — | What was lifted, what changes next time and, on a re-test week, the RM that comes out |
-| `/temporada` | Temporada | Weeks to the race, the season drawn, the phases, strength, running, the last sessions, the next season |
+| `/temporada` | Temporada | Weeks to the race, the season as a calendar (‹ › between months, a date opens its day), the phases, strength, running, the last sessions, the next season |
 | `/temporada/sesiones` | Temporada | The whole log |
 | `/editor?fase=` | Temporada | The week of a phase: the arrows of two days swap them, a strength day opens its exercises (`&sesion=`), the coach's proposals. `&desde=temporada` sends back there |
 | `/generar` | Temporada | AI program builder — brief in, preview (`?plan=`), explicit activation |
